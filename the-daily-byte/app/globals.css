@@ -201,12 +201,6 @@ a { color: inherit; }
 .rlist b { display: block; font-family: var(--display); font-weight: 900; font-size: 20px; text-transform: uppercase; line-height: 1; margin-bottom: 6px; }
 .rlist p { margin: 0; font-size: 15.5px; line-height: 1.55; color: rgba(255,255,255,.88); }
 .rclose { margin: 4px 0 0; padding-top: 14px; border-top: 1px solid var(--rule); font-weight: 600; color: #fff; }
-.rcover { display: flex; gap: 16px; align-items: center; margin-top: 18px; padding: 14px; border: 2px solid var(--rule); border-radius: var(--radius); }
-.rcover > a { flex: 0 0 96px; display: block; border-radius: 4px; overflow: hidden; transition: transform .3s var(--ease); }
-.rcover > a:hover { transform: translateY(-2px) rotate(-1deg); }
-.rcover img { display: block; width: 96px; aspect-ratio: 9 / 16; object-fit: cover; background: var(--red); }
-.rcover b { display: block; font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: 22px; line-height: 1; margin-bottom: 4px; }
-.rcover p { margin: 0 0 10px; font-size: 13px; color: var(--mute); line-height: 1.4; }
 .ractions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
 .ragain { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--rule); display: grid; gap: 10px; justify-items: start; }
 .ragain p, .rempty p { margin: 0; font-size: 13.5px; color: var(--mute); }
@@ -355,7 +349,6 @@ body { background-image: linear-gradient(rgba(10,10,10,.045) 1px, transparent 1p
   .rt-more .close, .rt-toggle:checked + .rt-more .open { display: none; }
   .rt-toggle:checked + .rt-more .close { display: inline; }
   .rt-toggle:focus-visible + .rt-more { outline: 3px solid #fff; outline-offset: 2px; }
-  .rcover > a, .rcover img { flex-basis: 110px; width: 110px; }
 
   /* Notícias menores viram lista com foto quadrada ao lado */
   .tile.std { flex-direction: row-reverse; align-items: flex-start; }

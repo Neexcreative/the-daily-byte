@@ -67,13 +67,6 @@ export default async function RoteiroPage({ searchParams }: { searchParams: Prom
               </span>
               <CopyButton text={r.narracao} label="Copiar roteiro" />
               <CopyButton text={withSources} label="Copiar com fontes" />
-              <a
-                className="btn"
-                href={`/api/capa?d=${date}&v=${encodeURIComponent(r.writtenAt ?? digest.generatedAt)}&download=1`}
-                download={`capa-${date}.png`}
-              >
-                Baixar capa
-              </a>
               <RoteiroButton date={date} />
             </div>
 

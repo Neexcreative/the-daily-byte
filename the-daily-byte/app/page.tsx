@@ -147,16 +147,12 @@ function StoryCard({ s, size, inRoteiro, index }: { s: Story; size: Size; inRote
 function RoteiroPanel({
   roteiro,
   date,
-  version,
   hasStories,
 }: {
   roteiro: Roteiro | undefined;
   date: string | undefined;
-  version: string | undefined;
   hasStories: boolean;
 }) {
-  const v = roteiro?.writtenAt ?? version ?? "";
-  const capa = date ? `/api/capa?d=${date}&v=${encodeURIComponent(v)}` : undefined;
   const times = roteiro ? timings(roteiro) : undefined;
   const written = roteiro?.writtenAt
     ? new Date(roteiro.writtenAt).toLocaleTimeString("pt-BR", {
@@ -201,21 +197,6 @@ function RoteiroPanel({
               <span className="at mono">{times?.fechamento}</span>
               Encerramento e pergunta para os comentários
             </p>
-            {capa && (
-              <div className="rcover">
-                <a href={capa} target="_blank" rel="noopener noreferrer" title="Abrir a capa em tamanho real">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={capa} alt="Capa vertical do vídeo de hoje" loading="lazy" />
-                </a>
-                <div>
-                  <b>Capa do vídeo</b>
-                  <p>Vertical 1080×1920, pronta para Reels, Shorts e TikTok.</p>
-                  <a className="btn" href={`${capa}&download=1`} download={`capa-${date}.png`}>
-                    Baixar capa
-                  </a>
-                </div>
-              </div>
-            )}
             <div className="ractions">
               <CopyButton text={roteiro.narracao} label="Copiar roteiro completo" />
               {date && (
@@ -351,7 +332,6 @@ export default async function Home({
         <RoteiroPanel
           roteiro={digest?.roteiro}
           date={current}
-          version={digest?.generatedAt}
           hasStories={all.length > 0}
         />
       </div>
