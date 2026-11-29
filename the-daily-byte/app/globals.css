@@ -90,6 +90,11 @@ a { color: inherit; }
 .hero-logo:hover { transform: rotate(-1deg) scale(1.01); }
 .hero-logo { width: min(720px, 100%); }
 .hero-logo img { width: 100%; height: auto; filter: drop-shadow(0 14px 28px rgba(0,0,0,.25)); }
+.hero-top { display: flex; align-items: center; justify-content: center; gap: 28px; width: 100%; }
+.hero-social { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; flex: none; }
+.hero-social a { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 12px; border: 2px solid #fff; border-radius: var(--radius); color: #fff; text-decoration: none; font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; line-height: 1; transition: background .3s var(--ease), color .3s var(--ease), transform .3s var(--ease); }
+.hero-social a:hover { background: #fff; color: var(--red); transform: translateX(3px); }
+.hero-social svg { flex: none; }
 .hero-sub { margin: 0; max-width: 34ch; font-size: clamp(18px, 1.8vw, 22px); font-weight: 600; line-height: 1.35; color: #fff; text-wrap: balance; }
 
 /* Faixa de manchetes */
@@ -224,6 +229,15 @@ a { color: inherit; }
 .block p { margin: 0; }
 .hook-big { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: 44px; line-height: .95; }
 .narr { font-size: 22px; line-height: 1.65; }
+.narr p { margin: 0 0 14px; }
+.narr p:last-child { margin-bottom: 0; }
+.block-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.block-head h4 { margin: 0; }
+.transicao { margin: 0 0 14px !important; font-size: 19px; line-height: 1.5; color: var(--grey); font-style: italic; }
+.transicao small { display: block; font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ash); margin-bottom: 4px; }
+.rcut { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.rcut small { font-size: 12px; color: var(--mute); }
+.rcut .btn { padding: 8px 12px; font-size: 11px; }
 
 /* Login */
 .login-page { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
@@ -298,6 +312,10 @@ body { background-image: linear-gradient(rgba(10,10,10,.045) 1px, transparent 1p
   .util .mast-actions .btn.solid { flex: 1; }
   .hero-in { padding-top: 26px; padding-bottom: 26px; gap: 14px; }
   .hero-logo { width: 100%; }
+  .hero-top { flex-direction: column; gap: 16px; }
+  .hero-social { grid-auto-flow: column; gap: 8px; }
+  .hero-social a { padding: 10px; }
+  .hero-social span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .hero-sub { font-size: 16.5px; }
   .ticker span { font-size: 18px; }
   .tile.std .gen-panel { padding: 12px 10px 8px; gap: 5px; max-width: 92%; }

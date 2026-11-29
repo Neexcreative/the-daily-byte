@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isAuthed } from "@/lib/auth";
 import { rewriteRoteiro } from "@/lib/run";
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 /** Escreve um roteiro novo para a edição pedida, usando as notícias que já foram coletadas. */

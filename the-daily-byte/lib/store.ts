@@ -27,6 +27,17 @@ export async function getDigest(date: string): Promise<Digest | null> {
   return (await redis.get<Digest>(`digest:${date}`)) ?? null;
 }
 
+/** O último episódio gravado antes deste sistema numerar sozinho. O próximo roteiro novo é o 4. */
+const EPISODES_BEFORE = 3;
+const gm = globalThis as { __tdbEp?: number };
+
+/** Próximo número de episódio (só sobe quando uma edição ganha o primeiro roteiro). */
+export async function nextEpisode(): Promise<number> {
+  if (!redis) return (gm.__tdbEp = (gm.__tdbEp ?? EPISODES_BEFORE) + 1);
+  await redis.set("episode:counter", EPISODES_BEFORE, { nx: true });
+  return redis.incr("episode:counter");
+}
+
 export async function listDates(limit = 14): Promise<string[]> {
   if (!redis) return [...mem.keys()].sort().reverse().slice(0, limit);
   return (await redis.zrange<string[]>("digest:dates", 0, limit - 1, { rev: true })) ?? [];

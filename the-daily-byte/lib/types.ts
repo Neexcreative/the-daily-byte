@@ -44,11 +44,24 @@ export type Story = {
 
 export type RelatedRef = { title: string; titlePt?: string; url: string; source: string };
 
-export type RoteiroBlock = { storyId: string; assunto: string; texto: string };
+export type RoteiroBlock = {
+  storyId: string;
+  /** 2 a 4 palavras (usado na capa). */
+  assunto: string;
+  /** Título do bloco no roteiro, em caixa alta (ex.: NVIDIA SUSPENDE EXPORTAÇÕES). */
+  titulo?: string;
+  /** Frase que liga ao bloco anterior. Só no YouTube: fica fora do corte do Instagram. */
+  transicao?: string;
+  /** Texto do bloco. Funciona sozinho como corte para o Instagram. */
+  texto: string;
+};
 
-/** Roteiro único do dia: até 60 segundos, com pelo menos 4 assuntos. */
+/** Roteiro do episódio do dia: vídeo longo para o YouTube, com um corte por notícia. */
 export type Roteiro = {
   titulo: string;
+  /** Número do episódio do The Daily Byte. */
+  episodio?: number;
+  /** Abertura: saudação, apresentação das notícias e "vamos direto à primeira notícia". */
   gancho: string;
   blocos: RoteiroBlock[];
   fechamento: string;
@@ -61,6 +74,8 @@ export type Roteiro = {
 
 export type Digest = {
   date: string;
+  /** Número do episódio, fixado quando o primeiro roteiro da edição é escrito. */
+  episodio?: number;
   generatedAt: string;
   stories: Story[];
   roteiro?: Roteiro;

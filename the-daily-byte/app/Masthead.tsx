@@ -1,6 +1,7 @@
-import { INSTAGRAM } from "@/lib/format";
+import { DELIVERY_HOUR, INSTAGRAM } from "@/lib/format";
 import Countdown from "./Countdown";
 import RunButton from "./RunButton";
+import SocialLinks from "./SocialLinks";
 import { logout } from "./login/actions";
 
 export const TAGLINE = "Sua dose diária de conhecimento sobre tech, IA, geopolítica e entretenimento.";
@@ -16,7 +17,7 @@ export default function Masthead({
   /** Barra de seções. */
   children?: React.ReactNode;
 }) {
-  const hour = Number(process.env.DIGEST_HOUR ?? 21);
+  const hour = DELIVERY_HOUR;
   const items = (ticker ?? []).filter(Boolean).slice(0, 10);
   return (
     <header className="mast">
@@ -40,14 +41,17 @@ export default function Masthead({
         </div>
       </div>
 
-      {/* Hero: só o logotipo e o subtítulo */}
+      {/* Hero: logotipo, canais do projeto e subtítulo */}
       <div className="hero s-red grid-bg">
         <div className="wrap hero-in">
-          <a href="/" className="hero-logo" aria-label="The Daily Byte, início">
-            {/* Arquivo oficial do logotipo: não redesenhar. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo-horizontal.webp" alt="The Daily Byte" width={1008} height={262} />
-          </a>
+          <div className="hero-top">
+            <a href="/" className="hero-logo" aria-label="The Daily Byte, início">
+              {/* Arquivo oficial do logotipo: não redesenhar. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/logo-horizontal.webp" alt="The Daily Byte" width={1008} height={262} />
+            </a>
+            <SocialLinks />
+          </div>
           <p className="hero-sub">{TAGLINE}</p>
         </div>
       </div>

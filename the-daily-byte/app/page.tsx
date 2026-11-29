@@ -33,16 +33,20 @@ const WPS = 2.5; // palavras por segundo, igual ao cálculo do roteiro
 const words = (t: string) => t.trim().split(/\s+/).filter(Boolean).length;
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
 
-/** Em que segundo do vídeo cada bloco começa (gancho em 0:00). */
+/** Em que ponto do vídeo cada notícia começa (abertura em 0:00). */
 function timings(r: Roteiro): { blocos: string[]; fechamento: string } {
   let t = words(r.gancho) / WPS;
   const blocos = r.blocos.map((b) => {
+    t += words(b.transicao ?? "") / WPS;
     const at = clock(t);
     t += words(b.texto) / WPS;
     return at;
   });
   return { blocos, fechamento: clock(t) };
 }
+
+/** Primeira frase do bloco: é o gancho do corte do Instagram. */
+const firstLine = (t: string) => t.split(/\n+/)[0].trim();
 
 /** Tamanho de cada cartão no bento: manchete grande, destaques largos e o resto em blocos. */
 type Size = "hero" | "tall" | "wide" | "std";
@@ -169,41 +173,34 @@ function RoteiroPanel({
             <i />
             Roteiro do dia
           </span>
-          {roteiro && <span className="pill mono">~{roteiro.seconds}s</span>}
+          {roteiro && <span className="pill mono">~{Math.max(1, Math.round(roteiro.seconds / 60))} min</span>}
         </div>
 
         {roteiro ? (
           <>
             <h3 className="rtitle">{roteiro.titulo}</h3>
             <p className="rmeta">
-              {roteiro.blocos.length} assuntos · {roteiro.words} palavras
-              {roteiro.seconds > 60 && " · passou de 60s"}
+              {roteiro.episodio ? `Episódio ${roteiro.episodio} · ` : ""}
+              {roteiro.blocos.length} notícias · {roteiro.words} palavras
               {written && ` · escrito às ${written}`}
             </p>
-            <p className="rhook">
-              <span className="at mono">0:00</span>“{roteiro.gancho}”
+            <ol className="rlist">
+              {roteiro.blocos.map((b, i) => (
+                <li key={b.storyId}>
+                  <span className="at mono">{times?.blocos[i]}</span>
+                  <b>{b.titulo || b.assunto}</b>
+                  <p>{firstLine(b.texto)}</p>
+                  <div className="rcut">
+                    <CopyButton text={b.texto} label="Copiar corte" />
+                    <small>Corte para o Instagram, ~{clock(words(b.texto) / WPS)}</small>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <p className="rclose">
+              <span className="at mono">{times?.fechamento}</span>
+              Encerramento e pergunta para os comentários
             </p>
-            {/* No celular o texto completo fica recolhido para as notícias aparecerem logo. */}
-            <input type="checkbox" id="rt-toggle" className="rt-toggle" />
-            <label htmlFor="rt-toggle" className="rt-more">
-              <span className="open">Ver roteiro completo</span>
-              <span className="close">Recolher roteiro</span>
-            </label>
-            <div className="rfull">
-              <ol className="rlist">
-                {roteiro.blocos.map((b, i) => (
-                  <li key={b.storyId}>
-                    <span className="at mono">{times?.blocos[i]}</span>
-                    <b>{b.assunto}</b>
-                    <p>{b.texto}</p>
-                  </li>
-                ))}
-              </ol>
-              <p className="rclose">
-                <span className="at mono">{times?.fechamento}</span>
-                {roteiro.fechamento}
-              </p>
-            </div>
             {capa && (
               <div className="rcover">
                 <a href={capa} target="_blank" rel="noopener noreferrer" title="Abrir a capa em tamanho real">
@@ -220,7 +217,7 @@ function RoteiroPanel({
               </div>
             )}
             <div className="ractions">
-              <CopyButton text={roteiro.narracao} label="Copiar roteiro" />
+              <CopyButton text={roteiro.narracao} label="Copiar roteiro completo" />
               {date && (
                 <a className="btn" href={`/roteiro?d=${date}`}>
                   Modo gravação →
@@ -228,18 +225,18 @@ function RoteiroPanel({
               )}
             </div>
             <div className="ragain">
-              <p>Não gostou? Pede outra versão com as mesmas notícias, a qualquer hora.</p>
+              <p>Não gostou? Pede outra versão com as mesmas notícias de hoje.</p>
               <RoteiroButton date={date} />
             </div>
           </>
         ) : hasStories ? (
           <div className="rempty">
-            <p>O roteiro desta edição ainda não foi escrito. As notícias já estão aqui: escreve agora, leva uns segundos.</p>
+            <p>As notícias de hoje já estão aqui. Quando for gravar, escreve o roteiro: leva uns segundos.</p>
             <RoteiroButton date={date} label="Escrever roteiro" />
           </div>
         ) : (
           <p className="rempty">
-            Ainda não há notícias nesta edição. Toca em &quot;Gerar edição&quot; ou espera a entrega das 21h.
+            Ainda não há notícias nesta edição. Elas chegam sozinhas às 6h. Se precisar antes, toca em &quot;Gerar roteiro&quot;.
           </p>
         )}
       </div>
@@ -319,7 +316,7 @@ export default async function Home({
               <p>
                 <b>Nenhuma edição ainda.</b>
               </p>
-              <p>Toca em &quot;Gerar edição&quot; para criar a primeira, ou espera a entrega das 21h.</p>
+              <p>As notícias chegam sozinhas todo dia às 6h. Se precisar antes, toca em &quot;Gerar roteiro&quot;.</p>
             </div>
           )}
 

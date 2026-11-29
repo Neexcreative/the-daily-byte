@@ -2,9 +2,12 @@ import { collect } from "./collect";
 import { rank } from "./rank";
 import { enrich, writeRoteiro } from "./script";
 import { fillImages } from "./images";
-import { getDigest, listDates, saveDigest } from "./store";
+import { getDigest, listDates, nextEpisode, saveDigest } from "./store";
 import { sendEmail } from "./email";
 import type { Digest } from "./types";
+import { DELIVERY_HOUR } from "./format";
+
+export { DELIVERY_HOUR };
 
 export function dateKey(tz = process.env.DIGEST_TZ || "Europe/Dublin", at = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -21,7 +24,11 @@ export function localHour(tz = process.env.DIGEST_TZ || "Europe/Dublin", at = ne
   );
 }
 
-export async function runDigest(opts: { sendMail?: boolean } = {}): Promise<Digest> {
+/**
+ * Coleta, ranqueia e salva as notícias do dia. O roteiro só é escrito quando
+ * pedido (withRoteiro): no dia a dia ele sai do botão "Gerar roteiro" do painel.
+ */
+export async function runDigest(opts: { sendMail?: boolean; withRoteiro?: boolean } = {}): Promise<Digest> {
   const now = Date.now();
   const date = dateKey();
 
@@ -43,11 +50,18 @@ export async function runDigest(opts: { sendMail?: boolean } = {}): Promise<Dige
   const stories = enriched.stories.slice(0, 10);
   await fillImages(stories);
 
-  const written = stories.length ? await writeRoteiro(stories) : { error: "nenhuma notícia coletada" };
+  const episodio = opts.withRoteiro && stories.length ? await nextEpisode() : undefined;
+  const written: Awaited<ReturnType<typeof writeRoteiro>> = !opts.withRoteiro
+    ? {}
+    : stories.length
+      ? await writeRoteiro(stories, { episodio })
+      : { error: "nenhuma notícia coletada" };
+  if (written.roteiro) written.roteiro.writtenAt = new Date().toISOString();
   const aiErrors = [enriched.error, written.error].filter(Boolean) as string[];
 
   const digest: Digest = {
     date,
+    episodio,
     generatedAt: new Date(now).toISOString(),
     stories,
     roteiro: written.roteiro,
@@ -84,9 +98,21 @@ export async function rewriteRoteiro(date?: string): Promise<Digest> {
   if (!digest) throw new Error("nenhuma edição para escrever o roteiro");
   if (!digest.stories.length) throw new Error("a edição não tem notícias");
 
-  const written = await writeRoteiro(digest.stories, digest.roteiro);
+  digest.episodio ??= await nextEpisode();
+  const written = await writeRoteiro(digest.stories, { previous: digest.roteiro, episodio: digest.episodio });
   if (!written.roteiro) throw new Error(written.error ?? "a IA não devolveu roteiro");
-  digest.roteiro = written.roteiro;
+  digest.roteiro = { ...written.roteiro, writtenAt: new Date().toISOString() };
   await saveDigest(digest);
   return digest;
+}
+
+/**
+ * O que o botão "Gerar roteiro" faz: escreve o roteiro das notícias de hoje,
+ * coletadas às 6h. Se a coleta das 6h não rodou, coleta agora e escreve.
+ */
+export async function generateTodayRoteiro(): Promise<Digest> {
+  const today = dateKey();
+  const digest = await getDigest(today);
+  if (digest?.stories.length) return rewriteRoteiro(today);
+  return runDigest({ sendMail: false, withRoteiro: true });
 }

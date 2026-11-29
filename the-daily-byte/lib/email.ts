@@ -21,7 +21,7 @@ export function renderEmail(d: Digest): { subject: string; html: string } {
         ${r.blocos.map((b) => `<p style="margin:10px 0"><b>${esc(b.assunto)}.</b> ${esc(b.texto)}</p>`).join("")}
         <p style="margin:10px 0;color:#e4dfd2">${esc(r.fechamento)}</p>
       </div>`
-    : `<p style="color:#b4232c">O roteiro de hoje não foi gerado. Abre o painel e clica em "Gerar agora".</p>`;
+    : `<p style="color:#444">As notícias de hoje já estão no painel. Quando for gravar, toca em "Gerar roteiro".</p>`;
 
   const rows = d.stories
     .slice(0, 10)
@@ -39,12 +39,12 @@ export function renderEmail(d: Digest): { subject: string; html: string } {
     .join("");
 
   const cta = base
-    ? `<p><a href="${esc(base)}/roteiro?d=${d.date}" style="display:inline-block;background:#111;color:#fff;padding:10px 16px;border-radius:2px;text-decoration:none">Abrir modo gravação</a></p>`
+    ? `<p><a href="${esc(base)}/?d=${d.date}" style="display:inline-block;background:#111;color:#fff;padding:10px 16px;border-radius:2px;text-decoration:none">Abrir o painel</a></p>`
     : "";
 
   const html = `<div style="font-family:system-ui,Segoe UI,sans-serif;max-width:640px;margin:0 auto;color:#111">
     <h1 style="font-size:24px;margin:0 0 4px;font-family:Georgia,serif">The Daily Byte</h1>
-    <p style="color:#666;margin:0">Para gravar amanhã. Roteiro único e ${d.stories.length} notícias, com fontes.</p>
+    <p style="color:#666;margin:0">As ${d.stories.length} notícias de hoje, com fontes.</p>
     ${roteiro}${cta}
     <h2 style="font-size:16px;margin:22px 0 4px;font-family:Georgia,serif">Notícias do dia</h2>
     ${rows}

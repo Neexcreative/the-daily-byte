@@ -30,7 +30,7 @@ const COLORS = [
 
 const FONTS = [
   { name: "Big Shoulders", role: "Títulos", cls: "f-display", sample: "SUA DOSE DIÁRIA", weights: [700, 800, 900], file: "BigShoulders", gf: "Big+Shoulders" },
-  { name: "IBM Plex Sans", role: "Texto", cls: "f-sans", sample: "Informação com fonte, todo dia às 21h.", weights: [400, 500, 600, 700], file: "IBMPlexSans", gf: "IBM+Plex+Sans" },
+  { name: "IBM Plex Sans", role: "Texto", cls: "f-sans", sample: "Informação com fonte, todo dia às 6h.", weights: [400, 500, 600, 700], file: "IBMPlexSans", gf: "IBM+Plex+Sans" },
   { name: "IBM Plex Mono", role: "Rótulos, números e horários", cls: "f-mono", sample: "[ IA ] #01 · 21:00", weights: [400, 500, 600], file: "IBMPlexMono", gf: "IBM+Plex+Mono" },
 ];
 

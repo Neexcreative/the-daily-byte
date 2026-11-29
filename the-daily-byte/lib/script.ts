@@ -1,7 +1,8 @@
 import type { Item, Roteiro, Story } from "./types";
 import { CATEGORY_LABEL } from "./types";
+import { articleText } from "./article";
 
-const MAX_WORDS = 150; // 60 segundos a ~150 palavras por minuto
+const MIN_WORDS = 700; // abaixo disso o episódio fica curto demais para o YouTube
 const WPS = 2.5; // palavras por segundo, fala natural
 
 const VOICE = `Voz: direta, estratégica, humana, prática e confiante. Frases curtas quando a mensagem precisa de impacto. Português do Brasil, falado, fácil de gravar.
@@ -94,7 +95,7 @@ async function groq(system: string, user: string): Promise<unknown> {
   const body = JSON.stringify({
     model,
     temperature: 0.6,
-    max_tokens: 4096,
+    max_tokens: 8000,
     messages: [
       { role: "system", content: system + "\nResponda em JSON válido." },
       { role: "user", content: user },
@@ -239,67 +240,179 @@ Responda APENAS com um array JSON, sem markdown.`;
 
 type RawRoteiro = {
   titulo?: string;
-  gancho?: string;
-  blocos?: { storyId?: string; assunto?: string; texto?: string }[];
-  fechamento?: string;
+  apresentacao?: string;
+  blocos?: { storyId?: string; assunto?: string; titulo?: string; transicao?: string; texto?: string }[];
+  pergunta?: string;
 };
 
-/** Escreve UM roteiro de até 60 segundos com 4 ou mais assuntos, priorizando os mais polêmicos. */
+const NUM_PT = ["zero", "uma", "duas", "três", "quatro", "cinco", "seis", "sete"];
+const UNITS = ["", "primeiro", "segundo", "terceiro", "quarto", "quinto", "sexto", "sétimo", "oitavo", "nono"];
+const TENS = ["", "décimo", "vigésimo", "trigésimo", "quadragésimo", "quinquagésimo", "sexagésimo", "septuagésimo", "octogésimo", "nonagésimo"];
+
+/** 3 → "terceiro", 21 → "vigésimo primeiro". A partir de 100, "episódio número 100". */
+function ordinal(n: number): string | undefined {
+  if (n < 1 || n > 99) return undefined;
+  return [TENS[Math.floor(n / 10)], UNITS[n % 10]].filter(Boolean).join(" ");
+}
+
+function abertura(episodio: number | undefined, apresentacao: string): string {
+  const ord = episodio ? ordinal(episodio) : undefined;
+  const boasVindas = ord
+    ? `Sejam muito bem-vindos ao nosso ${ord} episódio do The Daily Byte.`
+    : episodio
+      ? `Sejam muito bem-vindos ao episódio número ${episodio} do The Daily Byte.`
+      : "Sejam muito bem-vindos a mais um episódio do The Daily Byte.";
+  return ["Bom dia, pessoal!", boasVindas, apresentacao.trim(), "Então, vamos direto à primeira notícia."]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function encerramento(total: number, pergunta: string): string {
+  return [
+    `E essas foram as ${NUM_PT[total] ?? total} principais notícias do nosso The Daily Byte de hoje.`,
+    "Agora eu quero saber a sua opinião.",
+    pergunta.trim(),
+    "Deixa sua opinião aqui nos comentários.",
+    "E se você quer ficar antenado nas principais notícias e ampliar seus conhecimentos sobre inteligência artificial, tecnologia e inovação, segue o perfil.",
+    "Muito obrigado por acompanhar e até o próximo The Daily Byte!",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** Roteiro no mesmo formato do arquivo que o Marlon usa para gravar. */
+export function roteiroMarkdown(r: Pick<Roteiro, "gancho" | "blocos" | "fechamento">): string {
+  const blocos = r.blocos.map(
+    (b, i) =>
+      `## ${String(i + 1).padStart(2, "0")} — ${(b.titulo || b.assunto).toUpperCase()}\n\n${[b.transicao, b.texto]
+        .filter(Boolean)
+        .join("\n\n")}`,
+  );
+  return [`## INTRODUÇÃO\n\n${r.gancho}`, ...blocos, `## ENCERRAMENTO\n\n${r.fechamento}`].join("\n\n");
+}
+
+const STYLE_SAMPLE = `## 03 — HACKERS ESTÃO UTILIZANDO INTELIGÊNCIA ARTIFICIAL
+
+Agora, uma notícia que merece bastante atenção, principalmente se você possui uma empresa ou trabalha com tecnologia.
+
+A Microsoft publicou um relatório revelando que grupos de hackers associados à China e à Coreia do Norte estão utilizando uma ferramenta de inteligência artificial chamada ARTEX.
+
+Essa ferramenta utiliza agentes de IA para automatizar determinadas atividades relacionadas a ataques cibernéticos.
+
+Mas o que são agentes de inteligência artificial?
+
+Diferentemente de um chatbot convencional, que normalmente responde às nossas perguntas, um agente de IA pode receber um objetivo e executar diversas tarefas com um determinado nível de autonomia.
+
+E é justamente essa capacidade que está sendo utilizada por criminosos para acelerar ataques contra empresas.
+
+Segundo a Microsoft, em alguns casos investigados, os invasores conseguiram obter acesso privilegiado à infraestrutura de organizações em menos de três horas.
+
+O mais preocupante não é necessariamente o surgimento de novas técnicas de invasão, mas a velocidade com que essas atividades podem ser realizadas.
+
+Por isso, se você possui uma empresa, um website ou utiliza serviços de armazenamento em nuvem, é cada vez mais importante manter seus sistemas atualizados, utilizar autenticação em dois fatores e controlar as permissões de acesso às suas informações.
+
+A inteligência artificial está aumentando a produtividade das empresas, mas também está aumentando a capacidade operacional dos criminosos.`;
+
+/**
+ * Escreve o roteiro do episódio: vídeo longo para o YouTube (uns 6 a 9 minutos),
+ * com 4 notícias. Cada bloco funciona sozinho como corte para o Instagram.
+ */
 export async function writeRoteiro(
   stories: Story[],
-  previous?: Roteiro,
+  opts: { previous?: Roteiro; episodio?: number } = {},
 ): Promise<{ roteiro?: Roteiro; error?: string }> {
   const candidates = [...stories]
     .sort((a, b) => (b.controversy ?? 0) - (a.controversy ?? 0) || b.score - a.score)
-    .slice(0, 7);
+    .slice(0, 6);
   if (candidates.length < 2) return { error: "poucas notícias para montar o roteiro" };
-  const minTopics = Math.min(4, candidates.length);
+  const topics = Math.min(4, candidates.length);
+
+  // Texto das matérias: o resumo de 2 frases não sustenta um bloco de 1 a 2 minutos.
+  const material = await Promise.all(
+    candidates.map(async (s) => {
+      const texts = await Promise.all(s.sources.slice(0, 3).map((x) => articleText(x.url)));
+      return texts.sort((a, b) => b.length - a.length)[0] ?? "";
+    }),
+  );
 
   const list = candidates
-    .map(
-      (s) =>
-        `id: ${s.id}\npolêmica: ${s.controversy ?? "?"}/10\ntítulo: ${s.titlePt ?? s.title}\nresumo: ${s.summary ?? ""}\nfontes: ${s.sources.map((x) => x.name).join(", ")}`,
-    )
-    .join("\n\n");
+    .map((s, i) => {
+      const related = (s.related ?? []).map((r) => `  - ${r.titlePt ?? r.title} (${r.source})`).join("\n");
+      return [
+        `id: ${s.id}`,
+        `polêmica: ${s.controversy ?? "?"}/10`,
+        `categoria: ${CATEGORY_LABEL[s.category]}`,
+        `título: ${s.titlePt ?? s.title}`,
+        `resumo: ${s.summary ?? ""}`,
+        `fontes: ${s.sources.map((x) => `${x.name} ("${x.title}")`).join("; ")}`,
+        related ? `outros fatos do mesmo assunto:\n${related}` : "",
+        material[i] ? `trecho da matéria (pode estar em inglês):\n${material[i]}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+    })
+    .join("\n\n---\n\n");
 
-  const system = `Você escreve o roteiro ÚNICO do vídeo diário de notícias de tecnologia do Marlon, criador de conteúdo e estrategista criativo. O vídeo dura NO MÁXIMO 60 segundos e cobre os assuntos mais polêmicos do dia.
+  const system = `Você escreve o roteiro do episódio diário do The Daily Byte, apresentado pelo Marlon no YouTube. Depois, cada notícia vira um corte separado para o Instagram.
 
 ${VOICE}
 
+Jeito de falar do Marlon (siga o exemplo abaixo):
+- Português do Brasil, falado, claro e didático. Fala com "você". Parágrafos de 1 a 2 frases, um por linha.
+- Atribui sempre a informação: "Segundo o Financial Times", "A Microsoft publicou um relatório".
+- Explica o termo ou a empresa que o público pode não conhecer, com uma pergunta retórica: "Mas o que são agentes de inteligência artificial?", "Talvez você nunca tenha ouvido falar dessa empresa".
+- Mostra o porquê com "Mas por que...?", "Ou seja", "E existe um detalhe muito importante nessa história".
+- Quando couber, dá um conselho prático para quem tem empresa, website ou trabalha com tecnologia.
+- Termina cada notícia com uma frase de conclusão forte, que resume o que está em jogo.
+- Pode explicar conceitos gerais (o que é um chip, um agente de IA, uma lei), mas fatos da notícia (números, nomes, datas, citações) só se estiverem no material recebido.
+
+Exemplo de um bloco no estilo certo:
+${STYLE_SAMPLE}
+
 Estrutura:
-- Escolha os assuntos mais polêmicos da lista: no mínimo ${minTopics} e no máximo 5, todos diferentes.
-- "gancho": frase de impacto para os primeiros 3 segundos, até 15 palavras.
-- "blocos": um por assunto, com 20 a 30 palavras cada, frases curtas, na ordem que prende mais a atenção.
-- "fechamento": chamada curta para ação, até 15 palavras.
-- TOTAL (gancho + blocos + fechamento) entre 115 e 145 palavras. Nunca passe de ${MAX_WORDS}.
+- Escolha EXATAMENTE ${topics} notícias da lista, todas sobre fatos diferentes, priorizando as mais polêmicas e com mais material. Ordene para prender a atenção.
+- "apresentacao": 2 a 3 frases que vêm depois do "Bom dia" e das boas-vindas (que o sistema já escreve). Comece com "Hoje eu trouxe ${NUM_PT[topics]} notícias importantes sobre ..." e depois uma frase que antecipa os assuntos. Não escreva saudação nem "vamos direto à primeira notícia".
+- "blocos": um por notícia, com:
+  - "storyId": o id da lista.
+  - "assunto": 2 a 4 palavras.
+  - "titulo": título do bloco em CAIXA ALTA, até 6 palavras (ex.: "NVIDIA SUSPENDE EXPORTAÇÕES").
+  - "transicao": no primeiro bloco, "". Nos outros, UMA frase curta que liga ao bloco anterior (ex.: "E não é apenas a Ásia que está sendo afetada por essa disputa."). Ela só aparece no YouTube.
+  - "texto": de 170 a 260 palavras, parágrafos separados por linha em branco (\\n\\n). A primeira frase precisa funcionar SOZINHA como gancho de um vídeo do Instagram: não cite outros blocos nem use "também", "além disso" ou "como vimos" no texto.
+- "pergunta": a pergunta para os comentários, sobre a notícia mais polêmica do episódio, em uma frase, no estilo "Você acredita que ...?".
+- "titulo": título do episódio para o YouTube, até 70 caracteres.
 
 Responda APENAS com JSON, sem markdown:
-{"titulo":"título curto do vídeo","gancho":"...","blocos":[{"storyId":"id da lista","assunto":"2 a 4 palavras","texto":"..."}],"fechamento":"..."}`;
+{"titulo":"...","apresentacao":"...","blocos":[{"storyId":"...","assunto":"...","titulo":"...","transicao":"...","texto":"..."}],"pergunta":"..."}`;
 
-  let feedback = previous
-    ? `\n\nO roteiro anterior começava com "${previous.gancho}". Escreva uma versão NOVA, com outro gancho e outro ângulo, sem repetir as frases anteriores.`
+  let feedback = opts.previous
+    ? `\n\nO roteiro anterior se chamava "${opts.previous.titulo}". Escreva uma versão NOVA, com outro ângulo e outras frases.`
     : "";
   let best: Roteiro | undefined;
   let lastError: string | undefined;
 
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const raw = (await gemini(system, list + feedback)) as RawRoteiro;
       const ids = new Set(candidates.map((s) => s.id));
       const seen = new Set<string>();
       const blocos = (raw.blocos ?? [])
         .filter((b) => b.storyId && ids.has(b.storyId) && b.texto && !seen.has(b.storyId) && seen.add(b.storyId))
-        .map((b) => ({
+        .slice(0, 5)
+        .map((b, i) => ({
           storyId: String(b.storyId),
           assunto: String(b.assunto ?? ""),
-          texto: String(b.texto),
+          titulo: String(b.titulo ?? b.assunto ?? "").toUpperCase(),
+          transicao: i === 0 ? undefined : String(b.transicao ?? "").trim() || undefined,
+          texto: String(b.texto).trim(),
         }));
-      const gancho = String(raw.gancho ?? "");
-      const fechamento = String(raw.fechamento ?? "");
-      const narracao = [gancho, ...blocos.map((b) => b.texto), fechamento].filter(Boolean).join("\n\n");
-      const words = wordCount(narracao);
+      const gancho = abertura(opts.episodio, String(raw.apresentacao ?? ""));
+      const fechamento = encerramento(blocos.length, String(raw.pergunta ?? ""));
+      const narracao = roteiroMarkdown({ gancho, blocos, fechamento });
+      const spoken = [gancho, ...blocos.flatMap((b) => [b.transicao ?? "", b.texto]), fechamento].join(" ");
+      const words = wordCount(spoken);
       const roteiro: Roteiro = {
-        titulo: String(raw.titulo ?? "Roteiro do dia"),
+        titulo: String(raw.titulo ?? "The Daily Byte"),
+        episodio: opts.episodio,
         gancho,
         blocos,
         fechamento,
@@ -307,10 +420,11 @@ Responda APENAS com JSON, sem markdown:
         words,
         seconds: Math.round(words / WPS),
       };
-      if (!best || (blocos.length >= minTopics && words <= MAX_WORDS)) best = roteiro;
-      if (blocos.length >= minTopics && words <= MAX_WORDS) return { roteiro };
-      feedback = `\n\nATENÇÃO: a tentativa anterior teve ${words} palavras e ${blocos.length} assuntos. Corrija: no máximo ${MAX_WORDS} palavras no total e pelo menos ${minTopics} assuntos válidos, usando só ids da lista.`;
-      lastError = `roteiro fora do limite (${words} palavras, ${blocos.length} assuntos)`;
+      const ok = blocos.length >= topics && words >= MIN_WORDS;
+      if (!best || ok || blocos.length > best.blocos.length) best = roteiro;
+      if (ok) return { roteiro };
+      feedback = `\n\nATENÇÃO: a tentativa anterior teve ${blocos.length} notícias e ${words} palavras. Corrija: exatamente ${topics} notícias com ids da lista, cada "texto" com 170 a 260 palavras.`;
+      lastError = `roteiro curto (${words} palavras, ${blocos.length} notícias)`;
     } catch (e) {
       lastError = (e as Error).message;
       break;

@@ -8,8 +8,24 @@ export function longDate(d: string): string {
   });
 }
 
+/**
+ * Hora local (Dublin) em que as notícias do dia são coletadas sozinhas.
+ * Fixa no código de propósito: a antiga variável DIGEST_HOUR da Vercel (21) não vale mais.
+ */
+export const DELIVERY_HOUR = 6;
+
 /** Perfil oficial no Instagram. */
 export const INSTAGRAM = "thedailybyte_26";
+
+/**
+ * Canais do projeto, mostrados ao lado do logotipo na hero.
+ * Um link sem href fica escondido até ser preenchido.
+ */
+export const SOCIAL: { name: "YouTube" | "Instagram" | "TikTok"; href: string | null }[] = [
+  { name: "YouTube", href: "https://www.youtube.com/@TheDailyByteofc" },
+  { name: "Instagram", href: `https://instagram.com/${INSTAGRAM}` },
+  { name: "TikTok", href: null },
+];
 
 /** Design system da marca (The Daily Byte Brand Digital, no claude.ai). */
 export const BRAND_URL = "https://claude.ai/artifact/Y8iCXeaGtGRtUTFsNCG55E";
