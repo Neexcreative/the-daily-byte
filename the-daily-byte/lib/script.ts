@@ -148,6 +148,9 @@ type Meta = {
   controversy?: number;
   duplicateOf?: string | null;
   relatedPt?: string[];
+  titleEn?: string | null;
+  summaryEn?: string;
+  relatedEn?: string[];
 };
 
 /**
@@ -178,8 +181,11 @@ export async function enrich(
 - "id": o mesmo id recebido.
 - "titlePt": manchete em português do Brasil, estilo jornal, até 100 caracteres.
 - "summary": resumo em 2 frases em português do Brasil, só com fatos das fontes.
+- "titleEn": null se o título recebido já está em inglês; se não, a manchete em inglês, até 100 caracteres.
+- "summaryEn": o mesmo resumo de 2 frases, em inglês.
 - "controversy": inteiro de 1 a 10 indicando o quanto o assunto é polêmico, disputado ou gera debate (conflitos, proibições, processos, demissões, escândalos, segurança, ética, tensão EUA e China). Lançamentos neutros ficam entre 1 e 4.
 - "relatedPt": se a notícia tem "outros fatos do mesmo assunto", traduza cada título para português, na mesma ordem, em um array de textos. Sem eles, devolva [].
+- "relatedEn": [] se todos esses títulos já estão em inglês; se não, todos eles em inglês, na mesma ordem.
 - "duplicateOf": o id de OUTRA notícia da lista que trata do MESMO fato ou evento, ou null. Notícias sobre a mesma pessoa mas fatos diferentes NÃO são duplicadas.
 
 Responda APENAS com um array JSON, sem markdown.`;
@@ -200,9 +206,12 @@ Responda APENAS com um array JSON, sem markdown.`;
         related: s.related?.slice(0, 5).map((r, i) => ({
           ...r,
           titlePt: typeof m?.relatedPt?.[i] === "string" ? m.relatedPt[i] : undefined,
+          titleEn: typeof m?.relatedEn?.[i] === "string" ? m.relatedEn[i] : undefined,
         })),
         titlePt: m?.titlePt ? String(m.titlePt) : undefined,
         summary: m?.summary ? String(m.summary) : undefined,
+        titleEn: m?.titleEn ? String(m.titleEn) : undefined,
+        summaryEn: m?.summaryEn ? String(m.summaryEn) : undefined,
         controversy: Number.isFinite(c) ? Math.min(10, Math.max(1, Math.round(c))) : undefined,
       });
     }
@@ -281,14 +290,14 @@ function encerramento(total: number, pergunta: string): string {
 }
 
 /** Roteiro no mesmo formato do arquivo que o Marlon usa para gravar. */
-export function roteiroMarkdown(r: Pick<Roteiro, "gancho" | "blocos" | "fechamento">): string {
+export function roteiroMarkdown(r: Pick<Roteiro, "gancho" | "blocos" | "fechamento">, en = false): string {
   const blocos = r.blocos.map(
     (b, i) =>
       `## ${String(i + 1).padStart(2, "0")} — ${(b.titulo || b.assunto).toUpperCase()}\n\n${[b.transicao, b.texto]
         .filter(Boolean)
         .join("\n\n")}`,
   );
-  return [`## INTRODUÇÃO\n\n${r.gancho}`, ...blocos, `## ENCERRAMENTO\n\n${r.fechamento}`].join("\n\n");
+  return [`## ${en ? "INTRODUCTION" : "INTRODUÇÃO"}\n\n${r.gancho}`, ...blocos, `## ${en ? "CLOSING" : "ENCERRAMENTO"}\n\n${r.fechamento}`].join("\n\n");
 }
 
 const STYLE_SAMPLE = `## 03 — HACKERS ESTÃO UTILIZANDO INTELIGÊNCIA ARTIFICIAL
@@ -431,4 +440,54 @@ Responda APENAS com JSON, sem markdown:
     }
   }
   return best && best.blocos.length ? { roteiro: best, error: lastError } : { error: lastError };
+}
+
+/** Traduz o roteiro pronto para o inglês falado, bloco a bloco, sem mudar fatos nem ordem. */
+export async function translateRoteiro(r: Roteiro): Promise<Roteiro> {
+  const system = `You translate the script of The Daily Byte, a daily tech news show, from Brazilian Portuguese to natural spoken English.
+- Keep every fact, number, name, attribution and the order. Add nothing and cut nothing.
+- Direct, clear and human, easy to say out loud. Keep the paragraph breaks (\\n\\n).
+- "titulo" of each block stays in UPPERCASE, up to 6 words. "transicao" stays "" when it is empty.
+- Keep the JSON keys and the number and order of "blocos" exactly as received.
+
+Reply ONLY with JSON, no markdown:
+{"titulo":"...","gancho":"...","blocos":[{"assunto":"...","titulo":"...","transicao":"...","texto":"..."}],"fechamento":"..."}`;
+  const raw = (await gemini(
+    system,
+    JSON.stringify({
+      titulo: r.titulo,
+      gancho: r.gancho,
+      blocos: r.blocos.map((b) => ({
+        assunto: b.assunto,
+        titulo: b.titulo ?? "",
+        transicao: b.transicao ?? "",
+        texto: b.texto,
+      })),
+      fechamento: r.fechamento,
+    }),
+  )) as Partial<Roteiro>;
+  const got = raw.blocos ?? [];
+  if (!raw.gancho || !raw.fechamento || got.length !== r.blocos.length || got.some((b) => !b?.texto)) {
+    throw new Error("a tradução veio incompleta");
+  }
+  const blocos = r.blocos.map((b, i) => ({
+    storyId: b.storyId,
+    assunto: String(got[i].assunto || b.assunto),
+    titulo: String(got[i].titulo || got[i].assunto || "").toUpperCase() || undefined,
+    transicao: b.transicao ? String(got[i].transicao ?? "").trim() || undefined : undefined,
+    texto: String(got[i].texto).trim(),
+  }));
+  const gancho = String(raw.gancho).trim();
+  const fechamento = String(raw.fechamento).trim();
+  const words = wordCount([gancho, ...blocos.flatMap((b) => [b.transicao ?? "", b.texto]), fechamento].join(" "));
+  return {
+    ...r,
+    titulo: String(raw.titulo || r.titulo),
+    gancho,
+    blocos,
+    fechamento,
+    narracao: roteiroMarkdown({ gancho, blocos, fechamento }, true),
+    words,
+    seconds: Math.round(words / WPS),
+  };
 }

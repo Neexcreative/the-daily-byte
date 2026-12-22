@@ -1,4 +1,5 @@
 import { SOCIAL } from "@/lib/format";
+import { tr, type Lang } from "@/lib/i18n";
 
 const ICON: Record<(typeof SOCIAL)[number]["name"], React.ReactNode> = {
   YouTube: (
@@ -13,14 +14,15 @@ const ICON: Record<(typeof SOCIAL)[number]["name"], React.ReactNode> = {
 };
 
 /** YouTube, Instagram e TikTok do projeto, ao lado do logotipo. */
-export default function SocialLinks() {
+export default function SocialLinks({ lang }: { lang: Lang }) {
+  const t = tr(lang);
   const links = SOCIAL.filter((s) => s.href);
   if (!links.length) return null;
   return (
-    <ul className="hero-social" aria-label="The Daily Byte nas redes">
+    <ul className="hero-social" aria-label={t("The Daily Byte nas redes", "The Daily Byte on social media")}>
       {links.map((s) => (
         <li key={s.name}>
-          <a href={s.href!} target="_blank" rel="noopener noreferrer" aria-label={`${s.name} (abre em nova aba)`}>
+          <a href={s.href!} target="_blank" rel="noopener noreferrer" aria-label={`${s.name} (${t("abre em nova aba", "opens in a new tab")})`}>
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
               {ICON[s.name]}
             </svg>

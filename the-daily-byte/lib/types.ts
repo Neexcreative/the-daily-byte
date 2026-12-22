@@ -34,6 +34,9 @@ export type Story = {
   /** Preenchidos pela IA. */
   titlePt?: string;
   summary?: string;
+  /** Versão em inglês. titleEn só vem quando o título original não é em inglês. */
+  titleEn?: string;
+  summaryEn?: string;
   /** 1 a 10: o quanto o assunto é polêmico ou gera debate. */
   controversy?: number;
   /** 1 a 2 palavras que resumem o assunto (ex.: NVIDIA, CHIPS, $30 BI). Estampa a imagem gerada quando não há foto. */
@@ -42,7 +45,7 @@ export type Story = {
   related?: RelatedRef[];
 };
 
-export type RelatedRef = { title: string; titlePt?: string; url: string; source: string };
+export type RelatedRef = { title: string; titlePt?: string; titleEn?: string; url: string; source: string };
 
 export type RoteiroBlock = {
   storyId: string;
@@ -79,6 +82,8 @@ export type Digest = {
   generatedAt: string;
   stories: Story[];
   roteiro?: Roteiro;
+  /** Tradução para o inglês do roteiro atual, feita sob pedido. Some quando o roteiro é reescrito. */
+  roteiroEn?: Roteiro;
   diagnostics: {
     feedsOk: number;
     feedsFailed: string[];

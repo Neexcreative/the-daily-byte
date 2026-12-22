@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { tr } from "@/lib/i18n";
+import { useLang } from "./LangProvider";
 
 /** Contagem regressiva até a próxima edição (hora local do fuso da entrega). */
 export default function Countdown({ hour = 21, tz = "Europe/Dublin" }: { hour?: number; tz?: string }) {
   const [left, setLeft] = useState<string | null>(null);
+  const t = tr(useLang());
 
   useEffect(() => {
     const fmt = new Intl.DateTimeFormat("en-GB", {
@@ -28,8 +31,8 @@ export default function Countdown({ hour = 21, tz = "Europe/Dublin" }: { hour?: 
   }, [hour, tz]);
 
   return (
-    <span className="clock mono" title={`Próxima edição às ${String(hour).padStart(2, "0")}:00 (Dublin)`}>
-      <small>próx. edição</small>
+    <span className="clock mono" title={`${t("Próxima edição às", "Next edition at")} ${String(hour).padStart(2, "0")}:00 (Dublin)`}>
+      <small>{t("próx. edição", "next edition")}</small>
       <b suppressHydrationWarning>{left ?? "--:--:--"}</b>
     </span>
   );

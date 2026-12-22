@@ -1,10 +1,13 @@
 import { redirect } from "next/navigation";
 import { isAuthed } from "@/lib/auth";
 import { longDate } from "@/lib/format";
+import { tr } from "@/lib/i18n";
+import { getLang } from "@/lib/lang";
 import { getDigest, listDates } from "@/lib/store";
 import CopyButton from "../CopyButton";
 import Masthead from "../Masthead";
 import RoteiroButton from "../RoteiroButton";
+import TranslateButton from "../TranslateButton";
 
 export const dynamic = "force-dynamic";
 
@@ -26,15 +29,19 @@ function Paras({ text }: { text: string }) {
 export default async function RoteiroPage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   if (!(await isAuthed())) redirect("/login");
 
+  const lang = await getLang();
+  const t = tr(lang);
   const { d } = await searchParams;
   const dates = await listDates(14);
   const date = d && dates.includes(d) ? d : dates[0];
   const digest = date ? await getDigest(date) : null;
-  const r = digest?.roteiro;
+  // Em inglês, usa a tradução se ela já foi pedida; senão mostra o original com o botão de traduzir.
+  const translated = lang === "en" && !!digest?.roteiroEn;
+  const r = translated ? digest?.roteiroEn : digest?.roteiro;
 
   const withSources =
     r && digest
-      ? `${r.titulo}\n\n${r.narracao}\n\n## FONTES\n\n${r.blocos
+      ? `${r.titulo}\n\n${r.narracao}\n\n## ${t("FONTES", "SOURCES")}\n\n${r.blocos
           .map((b) => {
             const s = digest.stories.find((x) => x.id === b.storyId);
             return `${b.titulo || b.assunto}: ${s?.sources.map((x) => x.url).join(" , ") ?? ""}`;
@@ -44,16 +51,21 @@ export default async function RoteiroPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <Masthead left={date ? `Modo gravação · ${longDate(date)}` : "Modo gravação"} />
+      <Masthead left={[t("Modo gravação", "Recording mode"), date && longDate(date, lang)].filter(Boolean).join(" · ")} />
 
       <main className="article">
         <a className="back" href={date ? `/?d=${date}` : "/"}>
-          ← Voltar às notícias
+          ← {t("Voltar às notícias", "Back to the news")}
         </a>
 
         {!r || !digest ? (
           <div className="empty" style={{ marginTop: 20 }}>
-            <p>Ainda não há roteiro para esta edição. Volta ao painel e toca em &quot;Gerar roteiro&quot;.</p>
+            <p>
+              {t(
+                "Ainda não há roteiro para esta edição. Volta ao painel e toca em \"Gerar roteiro\".",
+                "There is no script for this edition yet. Go back and tap \"Generate script\".",
+              )}
+            </p>
           </div>
         ) : (
           <>
@@ -62,16 +74,17 @@ export default async function RoteiroPage({ searchParams }: { searchParams: Prom
             </h2>
             <div className="roteiro-head">
               <span>
-                {r.episodio ? `Episódio ${r.episodio} · ` : ""}~{Math.max(1, Math.round(r.seconds / 60))} min · {r.words}{" "}
-                palavras · {r.blocos.length} notícias
+                {r.episodio ? `${t("Episódio", "Episode")} ${r.episodio} · ` : ""}~{Math.max(1, Math.round(r.seconds / 60))} min · {r.words}{" "}
+                {t("palavras", "words")} · {r.blocos.length} {t("notícias", "stories")}
               </span>
-              <CopyButton text={r.narracao} label="Copiar roteiro" />
-              <CopyButton text={withSources} label="Copiar com fontes" />
+              <CopyButton text={r.narracao} label={t("Copiar roteiro", "Copy script")} />
+              <CopyButton text={withSources} label={t("Copiar com fontes", "Copy with sources")} />
               <RoteiroButton date={date} />
+              {lang === "en" && !translated && <TranslateButton date={date} />}
             </div>
 
             <div className="block">
-              <h4>Introdução</h4>
+              <h4>{t("Introdução", "Introduction")}</h4>
               <Paras text={r.gancho} />
             </div>
 
@@ -83,11 +96,11 @@ export default async function RoteiroPage({ searchParams }: { searchParams: Prom
                     <h4>
                       {String(i + 1).padStart(2, "0")} · {b.titulo || b.assunto}
                     </h4>
-                    <CopyButton text={b.texto} label="Copiar corte" />
+                    <CopyButton text={b.texto} label={t("Copiar corte", "Copy clip")} />
                   </div>
                   {b.transicao && (
                     <p className="transicao">
-                      <small>Só no YouTube</small>
+                      <small>{t("Só no YouTube", "YouTube only")}</small>
                       {b.transicao}
                     </p>
                   )}
@@ -106,11 +119,11 @@ export default async function RoteiroPage({ searchParams }: { searchParams: Prom
             })}
 
             <div className="block">
-              <h4>Encerramento</h4>
+              <h4>{t("Encerramento", "Closing")}</h4>
               <Paras text={r.fechamento} />
             </div>
 
-            <p className="diag">Confere a fonte original antes de publicar.</p>
+            <p className="diag">{t("Confere a fonte original antes de publicar.", "Check the original source before publishing.")}</p>
           </>
         )}
       </main>

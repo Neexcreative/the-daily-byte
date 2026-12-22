@@ -1,6 +1,6 @@
 import { collect } from "./collect";
 import { rank } from "./rank";
-import { enrich, writeRoteiro } from "./script";
+import { enrich, translateRoteiro, writeRoteiro } from "./script";
 import { fillImages } from "./images";
 import { getDigest, listDates, nextEpisode, saveDigest } from "./store";
 import { sendEmail } from "./email";
@@ -96,6 +96,7 @@ export async function runDigest(
     generatedAt: new Date(now).toISOString(),
     stories,
     roteiro: written.roteiro ?? today?.roteiro,
+    roteiroEn: written.roteiro ? undefined : today?.roteiroEn,
     diagnostics: {
       feedsOk,
       feedsFailed,
@@ -141,6 +142,18 @@ export async function rewriteRoteiro(date?: string): Promise<Digest> {
   const written = await writeRoteiro(digest.stories, { previous: digest.roteiro, episodio: digest.episodio });
   if (!written.roteiro) throw new Error(written.error ?? "a IA não devolveu roteiro");
   digest.roteiro = { ...written.roteiro, writtenAt: new Date().toISOString() };
+  delete digest.roteiroEn;
+  await saveDigest(digest);
+  return digest;
+}
+
+/** Traduz para o inglês o roteiro da edição e guarda junto. O roteiro em português não muda. */
+export async function translateEditionRoteiro(date?: string): Promise<Digest> {
+  const dates = await listDates(14);
+  const target = date && dates.includes(date) ? date : dates[0];
+  const digest = target ? await getDigest(target) : null;
+  if (!digest?.roteiro) throw new Error("a edição não tem roteiro para traduzir");
+  digest.roteiroEn = await translateRoteiro(digest.roteiro);
   await saveDigest(digest);
   return digest;
 }

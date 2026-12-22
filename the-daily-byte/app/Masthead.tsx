@@ -1,12 +1,13 @@
 import { DELIVERY_HOUR, INSTAGRAM } from "@/lib/format";
+import { tagline, tr } from "@/lib/i18n";
+import { getLang } from "@/lib/lang";
 import Countdown from "./Countdown";
+import LangSwitch from "./LangSwitch";
 import RunButton from "./RunButton";
 import SocialLinks from "./SocialLinks";
 import { logout } from "./login/actions";
 
-export const TAGLINE = "Sua dose diária de conhecimento sobre tech, IA, geopolítica e entretenimento.";
-
-export default function Masthead({
+export default async function Masthead({
   left,
   ticker,
   children,
@@ -17,6 +18,8 @@ export default function Masthead({
   /** Barra de seções. */
   children?: React.ReactNode;
 }) {
+  const lang = await getLang();
+  const t = tr(lang);
   const hour = DELIVERY_HOUR;
   const items = (ticker ?? []).filter(Boolean).slice(0, 10);
   return (
@@ -25,7 +28,7 @@ export default function Masthead({
       <div className="util s-ink">
         <div className="wrap util-in">
           <span className="live mono">
-            <i aria-hidden="true" /> ao vivo
+            <i aria-hidden="true" /> {t("ao vivo", "live")}
           </span>
           <span className="util-date mono">{left}</span>
           <Countdown hour={hour} tz={process.env.DIGEST_TZ || "Europe/Dublin"} />
@@ -33,9 +36,10 @@ export default function Masthead({
             @{INSTAGRAM}
           </a>
           <div className="mast-actions">
+            <LangSwitch />
             <RunButton />
             <form action={logout}>
-              <button className="btn">Sair</button>
+              <button className="btn">{t("Sair", "Log out")}</button>
             </form>
           </div>
         </div>
@@ -45,19 +49,19 @@ export default function Masthead({
       <div className="hero s-red grid-bg">
         <div className="wrap hero-in">
           <div className="hero-top">
-            <a href="/" className="hero-logo" aria-label="The Daily Byte, início">
+            <a href="/" className="hero-logo" aria-label={t("The Daily Byte, início", "The Daily Byte, home")}>
               {/* Arquivo oficial do logotipo: não redesenhar. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/logo-horizontal.webp" alt="The Daily Byte" width={1008} height={262} />
             </a>
-            <SocialLinks />
+            <SocialLinks lang={lang} />
           </div>
-          <p className="hero-sub">{TAGLINE}</p>
+          <p className="hero-sub">{tagline(lang)}</p>
         </div>
       </div>
 
       {items.length > 0 && (
-        <div className="ticker s-ink" aria-label="Manchetes do dia">
+        <div className="ticker s-ink" aria-label={t("Manchetes do dia", "Today's headlines")}>
           <div className="ticker-track">
             {[0, 1].map((k) => (
               <div className="ticker-set" key={k} aria-hidden={k === 1}>
@@ -71,7 +75,7 @@ export default function Masthead({
       )}
 
       {children && (
-        <nav className="mast-nav s-ink" aria-label="Seções">
+        <nav className="mast-nav s-ink" aria-label={t("Seções", "Sections")}>
           <div className="wrap nav-in">{children}</div>
         </nav>
       )}

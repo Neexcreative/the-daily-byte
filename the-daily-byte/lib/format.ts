@@ -1,5 +1,7 @@
-export function longDate(d: string): string {
-  return new Date(`${d}T12:00:00Z`).toLocaleDateString("pt-BR", {
+import { locale, type Lang } from "./i18n";
+
+export function longDate(d: string, lang: Lang = "pt"): string {
+  return new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(lang), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -40,15 +42,19 @@ const KW_STOP = new Set(
  * Palavra que representa a notícia na imagem gerada (quando não há foto).
  * Usa a escolhida pela IA; senão, um valor em dinheiro do título; senão, o nome próprio mais longo.
  */
-export function keywordOf(s: { keyword?: string; title: string; titlePt?: string }): string {
+export function keywordOf(
+  s: { keyword?: string; title: string; titlePt?: string; titleEn?: string },
+  lang: Lang = "pt",
+): string {
   if (s.keyword) return s.keyword;
   const money = s.title.match(/\$\s?(\d+(?:[.,]\d+)?)\s?(billion|bn|b|million|mn|m|trillion|tn)?\b/i);
   if (money) {
     const unit = (money[2] ?? "").toLowerCase();
+    if (lang === "en") return `$${money[1]}${unit ? unit[0].toUpperCase() : ""}`;
     const suf = unit.startsWith("t") ? " TRI" : unit.startsWith("b") ? " BI" : unit.startsWith("m") ? " MI" : "";
     return `$${money[1]}${suf}`;
   }
-  const words = (s.titlePt ?? s.title)
+  const words = ((lang === "en" ? s.titleEn : s.titlePt) ?? s.title)
     .split(/[^\p{L}\p{N}'’.-]+/u)
     .map((w) => w.replace(/['’]s$/i, "").replace(/[.-]+$/, ""))
     .filter(

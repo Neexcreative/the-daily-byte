@@ -1,9 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { tr, type Lang } from "@/lib/i18n";
 import type { Category } from "@/lib/types";
+import { useLang } from "./LangProvider";
 
-const LABEL: Record<Category, string> = { ai: "IA", tech: "TECH", geo: "GEO", market: "MERCADO" };
+const LABELS: Record<Lang, Record<Category, string>> = {
+  pt: { ai: "IA", tech: "TECH", geo: "GEO", market: "MERCADO" },
+  en: { ai: "AI", tech: "TECH", geo: "GEO", market: "MARKETS" },
+};
 
 /** Ícones de linha, um por seção, desenhados no traço da marca. */
 function Icon({ category }: { category: Category }) {
@@ -58,11 +63,13 @@ export default function Thumb({
   index?: number;
 }) {
   const [failed, setFailed] = useState(false);
+  const lang = useLang();
+  const LABEL = LABELS[lang];
   if (!src || failed) {
     const kw = keyword || LABEL[category];
     const size = kw.length <= 5 ? "xl" : kw.length <= 9 ? "lg" : "md";
     return (
-      <div className="thumb gen grid-bg" role="img" aria-label={`Imagem gerada: ${kw}`}>
+      <div className="thumb gen grid-bg" role="img" aria-label={`${tr(lang)("Imagem gerada", "Generated image")}: ${kw}`}>
         <span className="gen-icon" aria-hidden="true">
           <Icon category={category} />
         </span>

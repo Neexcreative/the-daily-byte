@@ -1,13 +1,27 @@
 import { redirect } from "next/navigation";
 import { isAuthed } from "@/lib/auth";
+import {
+  categoryLabel,
+  locale,
+  relatedTitle,
+  serverText,
+  storySummary,
+  storyTitle,
+  tagline,
+  tr,
+  whyText,
+  type Lang,
+} from "@/lib/i18n";
+import { getLang } from "@/lib/lang";
 import { BRAND_URL, INSTAGRAM, keywordOf, longDate } from "@/lib/format";
 import { getDigest, listDates, storageMode } from "@/lib/store";
-import { CATEGORY_LABEL, type Category, type Roteiro, type Story } from "@/lib/types";
+import type { Category, Roteiro, Story } from "@/lib/types";
 import CopyButton from "./CopyButton";
-import Masthead, { TAGLINE } from "./Masthead";
+import Masthead from "./Masthead";
 import RefreshButton from "./RefreshButton";
 import RoteiroButton from "./RoteiroButton";
 import Thumb from "./Thumb";
+import TranslateButton from "./TranslateButton";
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +35,8 @@ function href(d: string | undefined, c: string | undefined): string {
   return s ? `/?${s}` : "/";
 }
 
-function shortDate(d: string): string {
-  return new Date(`${d}T12:00:00Z`).toLocaleDateString("pt-BR", {
+function shortDate(d: string, lang: Lang): string {
+  return new Date(`${d}T12:00:00Z`).toLocaleDateString(locale(lang), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -61,8 +75,23 @@ function sizeOf(i: number): Size {
 // Superfícies alternam como no design system: vermelho, preto e branco.
 const SURFACE: Record<Size, string> = { hero: "s-red", tall: "s-ink", wide: "s-white", std: "s-white" };
 
-function StoryCard({ s, size, inRoteiro, index }: { s: Story; size: Size; inRoteiro: boolean; index: number }) {
-  const title = s.titlePt ?? s.title;
+function StoryCard({
+  s,
+  size,
+  inRoteiro,
+  index,
+  lang,
+}: {
+  s: Story;
+  size: Size;
+  inRoteiro: boolean;
+  index: number;
+  lang: Lang;
+}) {
+  const t = tr(lang);
+  const title = storyTitle(s, lang);
+  const summary = storySummary(s, lang);
+  const original = title !== s.title ? `Original: ${s.title}` : undefined;
   const lead = s.sources[0]?.url;
   const related = s.related ?? [];
   const showRelated = size === "std" ? 0 : size === "hero" ? 4 : 3;
@@ -70,17 +99,18 @@ function StoryCard({ s, size, inRoteiro, index }: { s: Story; size: Size; inRote
   return (
     <article className={`tile ${size} ${s.category} ${SURFACE[size]}`}>
       <a className="tile-media" href={lead} target="_blank" rel="noopener noreferrer" tabIndex={-1}>
-        <Thumb src={s.image} category={s.category} alt="" keyword={keywordOf(s)} index={index} />
-        {inRoteiro && <span className="badge">No roteiro</span>}
+        <Thumb src={s.image} category={s.category} alt="" keyword={keywordOf(s, lang)} index={index} />
+        {inRoteiro && <span className="badge">{t("No roteiro", "In the script")}</span>}
       </a>
 
       <div className="tile-body">
         <div className="kicker">
           <span className="idx mono">#{String(index + 1).padStart(2, "0")}</span>
-          <span className="tag">{CATEGORY_LABEL[s.category]}</span>
-          <span className="meta">{`// ${s.whyRanked}`}</span>
+          <span className="tag">{categoryLabel(s.category, lang)}</span>
+          <span className="meta">{`// ${whyText(s.whyRanked, lang)}`}</span>
           {s.controversy != null && s.controversy >= 6 && (
-            <span className={`heat${s.controversy >= 8 ? " hot" : ""}`}>Polêmica {s.controversy}/10</span>
+            <span className={`heat${s.controversy >= 8 ? " hot" : ""}`}>
+              {t("Polêmica", "Controversy")} {s.controversy}/10</span>
           )}
         </div>
 
@@ -92,31 +122,31 @@ function StoryCard({ s, size, inRoteiro, index }: { s: Story; size: Size; inRote
               <i />
               <i />
             </span>
-            <span className="tarja">Hoje</span>
+            <span className="tarja">{t("Hoje", "Today")}</span>
             <h2 className="headline">
-              <a href={lead} target="_blank" rel="noopener noreferrer" title={s.titlePt ? `Original: ${s.title}` : undefined}>
+              <a href={lead} target="_blank" rel="noopener noreferrer" title={original}>
                 {title}
               </a>
             </h2>
           </div>
         ) : (
           <h2 className="headline">
-            <a href={lead} target="_blank" rel="noopener noreferrer" title={s.titlePt ? `Original: ${s.title}` : undefined}>
+            <a href={lead} target="_blank" rel="noopener noreferrer" title={original}>
               {title}
             </a>
           </h2>
         )}
 
-        {s.summary && <p className="summary">{s.summary}</p>}
+        {summary && <p className="summary">{summary}</p>}
 
         {showRelated > 0 && related.length > 0 && (
           <div className="related">
-            <h4>Desdobramentos</h4>
+            <h4>{t("Desdobramentos", "Related")}</h4>
             <ul>
               {related.slice(0, showRelated).map((r) => (
                 <li key={r.url}>
                   <a href={r.url} target="_blank" rel="noopener noreferrer">
-                    {r.titlePt ?? r.title}
+                    {relatedTitle(r, lang)}
                   </a>
                   <span>{r.source}</span>
                 </li>
@@ -136,7 +166,7 @@ function StoryCard({ s, size, inRoteiro, index }: { s: Story; size: Size; inRote
           </div>
           {size === "std" && related.length > 0 && (
             <span className="more">
-              +{related.length} {related.length === 1 ? "desdobramento" : "desdobramentos"}
+              +{related.length} {related.length === 1 ? t("desdobramento", "related") : t("desdobramentos", "related")}
             </span>
           )}
         </div>
@@ -149,37 +179,49 @@ function RoteiroPanel({
   roteiro,
   date,
   hasStories,
+  translated,
+  lang,
 }: {
   roteiro: Roteiro | undefined;
   date: string | undefined;
   hasStories: boolean;
+  /** Se o roteiro mostrado já é a versão em inglês. */
+  translated: boolean;
+  lang: Lang;
 }) {
+  const t = tr(lang);
   const times = roteiro ? timings(roteiro) : undefined;
   const written = roteiro?.writtenAt
-    ? new Date(roteiro.writtenAt).toLocaleTimeString("pt-BR", {
+    ? new Date(roteiro.writtenAt).toLocaleTimeString(locale(lang), {
         hour: "2-digit",
         minute: "2-digit",
         timeZone: process.env.DIGEST_TZ || "Europe/Dublin",
       })
     : undefined;
   return (
-    <aside className="rcol" aria-label="Roteiro do dia">
+    <aside className="rcol" aria-label={t("Roteiro do dia", "Today's script")}>
       <div className="rbox s-ink">
         <div className="rhead">
           <span className="eyebrow">
             <i />
-            Roteiro do dia
+            {t("Roteiro do dia", "Today's script")}
           </span>
           {roteiro && <span className="pill mono">~{Math.max(1, Math.round(roteiro.seconds / 60))} min</span>}
         </div>
 
         {roteiro ? (
           <>
+            {lang === "en" && !translated && (
+              <div className="rtranslate">
+                <p>This script is in Portuguese, the language of the show.</p>
+                <TranslateButton date={date} />
+              </div>
+            )}
             <h3 className="rtitle">{roteiro.titulo}</h3>
             <p className="rmeta">
-              {roteiro.episodio ? `Episódio ${roteiro.episodio} · ` : ""}
-              {roteiro.blocos.length} notícias · {roteiro.words} palavras
-              {written && ` · escrito às ${written}`}
+              {roteiro.episodio ? `${t("Episódio", "Episode")} ${roteiro.episodio} · ` : ""}
+              {roteiro.blocos.length} {t("notícias", "stories")} · {roteiro.words} {t("palavras", "words")}
+              {written && ` · ${t("escrito às", "written at")} ${written}`}
             </p>
             <ol className="rlist">
               {roteiro.blocos.map((b, i) => (
@@ -188,37 +230,50 @@ function RoteiroPanel({
                   <b>{b.titulo || b.assunto}</b>
                   <p>{firstLine(b.texto)}</p>
                   <div className="rcut">
-                    <CopyButton text={b.texto} label="Copiar corte" />
-                    <small>Corte para o Instagram, ~{clock(words(b.texto) / WPS)}</small>
+                    <CopyButton text={b.texto} label={t("Copiar corte", "Copy clip")} />
+                    <small>{t("Corte para o Instagram", "Instagram clip")}, ~{clock(words(b.texto) / WPS)}</small>
                   </div>
                 </li>
               ))}
             </ol>
             <p className="rclose">
               <span className="at mono">{times?.fechamento}</span>
-              Encerramento e pergunta para os comentários
+              {t("Encerramento e pergunta para os comentários", "Closing and question for the comments")}
             </p>
             <div className="ractions">
-              <CopyButton text={roteiro.narracao} label="Copiar roteiro completo" />
+              <CopyButton text={roteiro.narracao} label={t("Copiar roteiro completo", "Copy full script")} />
               {date && (
                 <a className="btn" href={`/roteiro?d=${date}`}>
-                  Modo gravação →
+                  {t("Modo gravação", "Recording mode")} →
                 </a>
               )}
             </div>
             <div className="ragain">
-              <p>Não gostou? Pede outra versão com as mesmas notícias de hoje.</p>
+              <p>
+                {t(
+                  "Não gostou? Pede outra versão com as mesmas notícias de hoje.",
+                  "Not happy with it? Ask for another version with the same stories.",
+                )}
+              </p>
               <RoteiroButton date={date} />
             </div>
           </>
         ) : hasStories ? (
           <div className="rempty">
-            <p>As notícias de hoje já estão aqui. Quando for gravar, escreve o roteiro: leva uns segundos.</p>
-            <RoteiroButton date={date} label="Escrever roteiro" />
+            <p>
+              {t(
+                "As notícias de hoje já estão aqui. Quando for gravar, escreve o roteiro: leva uns segundos.",
+                "Today's stories are here. When you are ready to record, write the script: it takes a few seconds.",
+              )}
+            </p>
+            <RoteiroButton date={date} label={t("Escrever roteiro", "Write script")} />
           </div>
         ) : (
           <p className="rempty">
-            Ainda não há notícias nesta edição. Elas chegam sozinhas às 6h. Se precisar antes, toca em &quot;Atualizar notícias&quot;.
+            {t(
+              "Ainda não há notícias nesta edição. Elas chegam sozinhas às 6h. Se precisar antes, toca em \"Atualizar notícias\".",
+              "No stories in this edition yet. They arrive on their own at 6am. Need them sooner? Tap \"Refresh news\".",
+            )}
           </p>
         )}
       </div>
@@ -233,6 +288,8 @@ export default async function Home({
 }) {
   if (!(await isAuthed())) redirect("/login");
 
+  const lang = await getLang();
+  const t = tr(lang);
   const { d, c } = await searchParams;
   const dates = await listDates(14);
   const current = d && dates.includes(d) ? d : dates[0];
@@ -246,17 +303,20 @@ export default async function Home({
 
   return (
     <>
-      <Masthead left={current ? longDate(current) : "Sem edição"} ticker={all.map((s) => s.titlePt ?? s.title)}>
+      <Masthead 
+        left={current ? longDate(current, lang) : t("Sem edição", "No edition")}
+        ticker={all.map((s) => storyTitle(s, lang))}
+      >
         <ul className="sections">
           <li>
             <a href={href(current, undefined)} aria-current={!cat}>
-              Destaques <span className="n">[{all.length}]</span>
+              {t("Destaques", "Top stories")} <span className="n">[{all.length}]</span>
             </a>
           </li>
           {SECTIONS.map((k) => (
             <li key={k}>
               <a href={href(current, k)} aria-current={cat === k} className={k}>
-                {CATEGORY_LABEL[k]} <span className="n">[{count(k)}]</span>
+                {categoryLabel(k, lang)} <span className="n">[{count(k)}]</span>
               </a>
             </li>
           ))}
@@ -264,12 +324,12 @@ export default async function Home({
 
         {dates.length > 0 && (
           <details className="editions">
-            <summary>Edições anteriores</summary>
+            <summary>{t("Edições anteriores", "Past editions")}</summary>
             <ul>
               {dates.map((x) => (
                 <li key={x}>
                   <a href={href(x, cat)} aria-current={x === current}>
-                    {shortDate(x)}
+                    {shortDate(x, lang)}
                   </a>
                 </li>
               ))}
@@ -284,10 +344,10 @@ export default async function Home({
             <div>
               <p className="eyebrow">
                 <i />
-                {`> ${shown.length} ${shown.length === 1 ? "notícia" : "notícias"} · com fonte`}
+                {`> ${shown.length} ${shown.length === 1 ? t("notícia", "story") : t("notícias", "stories")} · ${t("com fonte", "with sources")}`}
               </p>
               <h2>
-                {cat ? CATEGORY_LABEL[cat] : "Os destaques de hoje"}
+                {cat ? categoryLabel(cat, lang) : t("Os destaques de hoje", "Today's top stories")}
                 <span className="cursor" aria-hidden="true" />
               </h2>
             </div>
@@ -297,42 +357,51 @@ export default async function Home({
           {!digest && (
             <div className="empty">
               <p>
-                <b>Nenhuma edição ainda.</b>
+                <b>{t("Nenhuma edição ainda.", "No editions yet.")}</b>
               </p>
-              <p>As notícias chegam sozinhas todo dia às 6h. Se precisar antes, toca em &quot;Atualizar notícias&quot;.</p>
+              <p>
+                {t(
+                  "As notícias chegam sozinhas todo dia às 6h. Se precisar antes, toca em \"Atualizar notícias\".",
+                  "News arrives on its own every day at 6am. Need it sooner? Tap \"Refresh news\".",
+                )}
+              </p>
             </div>
           )}
 
           {digest && shown.length === 0 && (
             <div className="empty">
-              <p>Nenhuma notícia nesta seção hoje.</p>
+              <p>{t("Nenhuma notícia nesta seção hoje.", "No stories in this section today.")}</p>
             </div>
           )}
 
           <div className="bento">
             {shown.map((s, i) => (
-              <StoryCard key={s.id} s={s} size={sizeOf(i)} inRoteiro={inRoteiro.has(s.id)} index={i} />
+              <StoryCard key={s.id} s={s} size={sizeOf(i)} inRoteiro={inRoteiro.has(s.id)} index={i} lang={lang} />
             ))}
           </div>
 
           {digest && (
             <p className="diag">
-              Gerado em{" "}
-              {new Date(digest.generatedAt).toLocaleString("pt-BR", {
+              {t("Gerado em", "Generated on")}{" "}
+              {new Date(digest.generatedAt).toLocaleString(locale(lang), {
                 timeZone: process.env.DIGEST_TZ || "Europe/Dublin",
               })}{" "}
-              · {digest.diagnostics.itemsCollected} itens de {digest.diagnostics.feedsOk} feeds · e-mail:{" "}
-              {digest.diagnostics.emailStatus} · armazenamento: {storageMode}
+              · {digest.diagnostics.itemsCollected} {t("itens de", "items from")} {digest.diagnostics.feedsOk} feeds ·{" "}
+              {t("e-mail", "email")}:{" "}
+              {serverText(digest.diagnostics.emailStatus, lang)} · {t("armazenamento", "storage")}:{" "}
+              {serverText(storageMode, lang)}
               {digest.diagnostics.feedsFailed.length > 0 &&
-                ` · feeds com falha: ${digest.diagnostics.feedsFailed.join(", ")}`}
-              {digest.diagnostics.aiError && ` · erro da IA: ${digest.diagnostics.aiError}`}
-              . Confere a fonte original antes de publicar.
+                ` · ${t("feeds com falha", "failed feeds")}: ${digest.diagnostics.feedsFailed.join(", ")}`}
+              {digest.diagnostics.aiError && ` · ${t("erro da IA", "AI error")}: ${serverText(digest.diagnostics.aiError, lang)}`}
+              . {t("Confere a fonte original antes de publicar.", "Check the original source before publishing.")}
             </p>
           )}
         </main>
 
         <RoteiroPanel
-          roteiro={digest?.roteiro}
+          roteiro={(lang === "en" && digest?.roteiroEn) || digest?.roteiro}
+          translated={lang === "en" && !!digest?.roteiroEn}
+          lang={lang}
           date={current}
           hasStories={all.length > 0}
         />
@@ -342,7 +411,7 @@ export default async function Home({
         <div className="wrap foot-in">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/avatar.png" alt="" width={56} height={56} />
-          <p>{TAGLINE}</p>
+          <p>{tagline(lang)}</p>
           <a className="mono" href={`https://instagram.com/${INSTAGRAM}`} target="_blank" rel="noopener noreferrer">
             @{INSTAGRAM}
           </a>
@@ -350,7 +419,7 @@ export default async function Home({
             Design system
           </a>
           <a className="mono" href="/marca">
-            Kit da marca
+            {t("Kit da marca", "Brand kit")}
           </a>
         </div>
       </footer>
