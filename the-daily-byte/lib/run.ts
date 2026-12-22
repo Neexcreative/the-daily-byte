@@ -4,7 +4,7 @@ import { enrich, writeRoteiro } from "./script";
 import { fillImages } from "./images";
 import { getDigest, listDates, nextEpisode, saveDigest } from "./store";
 import { sendEmail } from "./email";
-import type { Digest } from "./types";
+import type { Digest, Story } from "./types";
 import { DELIVERY_HOUR } from "./format";
 
 export { DELIVERY_HOUR };
@@ -25,12 +25,39 @@ export function localHour(tz = process.env.DIGEST_TZ || "Europe/Dublin", at = ne
 }
 
 /**
+ * Numa coleta repetida no mesmo dia, mantém as notícias que o roteiro já escrito usa:
+ * a que voltou na coleta nova guarda o id antigo; a que saiu entra no fim da lista.
+ */
+function keepRoteiroStories(fresh: Story[], prev: Digest | null): Story[] {
+  if (!prev?.roteiro) return fresh;
+  const out = [...fresh];
+  const kept = new Set<string>();
+  for (const { storyId } of prev.roteiro.blocos) {
+    const old = prev.stories.find((s) => s.id === storyId);
+    if (!old || kept.has(old.id)) continue;
+    // Link ou título: o Google News às vezes troca o link da mesma matéria.
+    const refs = new Set(old.sources.flatMap((x) => [x.url, x.title.toLowerCase()]));
+    const i = out.findIndex(
+      (s) => !kept.has(s.id) && (s.id === old.id || s.sources.some((x) => refs.has(x.url) || refs.has(x.title.toLowerCase()))),
+    );
+    if (i >= 0) out[i] = { ...out[i], id: old.id };
+    else out.push(old);
+    kept.add(old.id);
+  }
+  return out;
+}
+
+/**
  * Coleta, ranqueia e salva as notícias do dia. O roteiro só é escrito quando
  * pedido (withRoteiro): no dia a dia ele sai do botão "Gerar roteiro" do painel.
  */
-export async function runDigest(opts: { sendMail?: boolean; withRoteiro?: boolean } = {}): Promise<Digest> {
+export async function runDigest(
+  opts: { sendMail?: boolean; withRoteiro?: boolean; keepOnFailure?: boolean } = {},
+): Promise<Digest> {
   const now = Date.now();
   const date = dateKey();
+  // Se o dia já tem edição, a coleta nova não pode apagar o roteiro nem o número do episódio.
+  const today = await getDigest(date);
 
   // Evita repetir o que já saiu no digest anterior.
   const exclude = new Set<string>();
@@ -47,10 +74,14 @@ export async function runDigest(opts: { sendMail?: boolean; withRoteiro?: boolea
   // 12 candidatas; a IA junta as que são o mesmo fato e sobram até 10.
   const ranked = rank(items, now, exclude, 12);
   const enriched = await enrich(ranked, items);
-  const stories = enriched.stories.slice(0, 10);
+  if (opts.keepOnFailure && today?.stories.length) {
+    if (!enriched.stories.length) throw new Error("as fontes não trouxeram notícias; mantive as que já estavam");
+    if (enriched.error) throw new Error(`a IA falhou e mantive as notícias que já estavam (${enriched.error})`);
+  }
+  const stories = keepRoteiroStories(enriched.stories.slice(0, 10), today);
   await fillImages(stories);
 
-  const episodio = opts.withRoteiro && stories.length ? await nextEpisode() : undefined;
+  const episodio = opts.withRoteiro && stories.length ? (today?.episodio ?? (await nextEpisode())) : today?.episodio;
   const written: Awaited<ReturnType<typeof writeRoteiro>> = !opts.withRoteiro
     ? {}
     : stories.length
@@ -64,13 +95,13 @@ export async function runDigest(opts: { sendMail?: boolean; withRoteiro?: boolea
     episodio,
     generatedAt: new Date(now).toISOString(),
     stories,
-    roteiro: written.roteiro,
+    roteiro: written.roteiro ?? today?.roteiro,
     diagnostics: {
       feedsOk,
       feedsFailed,
       itemsCollected: items.length,
       scriptErrors: aiErrors.length,
-      emailStatus: "não enviado",
+      emailStatus: today?.diagnostics.emailStatus ?? "não enviado",
       aiError: aiErrors.length ? aiErrors.join(" | ") : undefined,
     },
   };
@@ -85,6 +116,14 @@ export async function runDigest(opts: { sendMail?: boolean; withRoteiro?: boolea
 
   await saveDigest(digest);
   return digest;
+}
+
+/**
+ * O que o botão "Atualizar notícias" faz: coleta de novo agora, a qualquer hora.
+ * Não escreve roteiro nem manda e-mail. Se a coleta ou a IA falhar, a edição atual fica intacta.
+ */
+export function refreshNews(): Promise<Digest> {
+  return runDigest({ sendMail: false, keepOnFailure: true });
 }
 
 /**

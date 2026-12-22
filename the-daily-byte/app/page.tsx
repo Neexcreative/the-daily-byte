@@ -5,6 +5,7 @@ import { getDigest, listDates, storageMode } from "@/lib/store";
 import { CATEGORY_LABEL, type Category, type Roteiro, type Story } from "@/lib/types";
 import CopyButton from "./CopyButton";
 import Masthead, { TAGLINE } from "./Masthead";
+import RefreshButton from "./RefreshButton";
 import RoteiroButton from "./RoteiroButton";
 import Thumb from "./Thumb";
 
@@ -217,7 +218,7 @@ function RoteiroPanel({
           </div>
         ) : (
           <p className="rempty">
-            Ainda não há notícias nesta edição. Elas chegam sozinhas às 6h. Se precisar antes, toca em &quot;Gerar roteiro&quot;.
+            Ainda não há notícias nesta edição. Elas chegam sozinhas às 6h. Se precisar antes, toca em &quot;Atualizar notícias&quot;.
           </p>
         )}
       </div>
@@ -290,6 +291,7 @@ export default async function Home({
                 <span className="cursor" aria-hidden="true" />
               </h2>
             </div>
+            <RefreshButton />
           </div>
 
           {!digest && (
@@ -297,7 +299,7 @@ export default async function Home({
               <p>
                 <b>Nenhuma edição ainda.</b>
               </p>
-              <p>As notícias chegam sozinhas todo dia às 6h. Se precisar antes, toca em &quot;Gerar roteiro&quot;.</p>
+              <p>As notícias chegam sozinhas todo dia às 6h. Se precisar antes, toca em &quot;Atualizar notícias&quot;.</p>
             </div>
           )}
 

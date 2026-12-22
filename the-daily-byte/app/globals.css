@@ -130,6 +130,10 @@ a { color: inherit; }
 /* Estrutura: bento | roteiro */
 .shell { padding-top: 36px; padding-bottom: 80px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; }
 .section-title { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin: 0 0 22px; }
+.section-title { flex-wrap: wrap; }
+.section-title .run { flex-direction: column; align-items: flex-end; gap: 6px; }
+.section-title .run-msg { text-align: right; }
+.section-title .run-msg:empty { display: none; }
 .section-title .eyebrow { color: var(--grey); margin-bottom: 10px; }
 .section-title h2 { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: clamp(44px, 5vw, 72px); line-height: .88; margin: 0; }
 
@@ -319,6 +323,8 @@ body { background-image: linear-gradient(rgba(10,10,10,.045) 1px, transparent 1p
   .tile.hero .gen-panel b { font-size: 56px !important; }
   .shell { padding-top: 18px; gap: 20px; }
   .section-title h2 { font-size: 44px; }
+  .section-title .run { width: 100%; align-items: stretch; }
+  .section-title .run-msg { max-width: none; text-align: left; }
 
   /* Abas roláveis com esmaecido na borda */
   .nav-in { gap: 6px; }
