@@ -26,12 +26,19 @@ export const FEEDS: Feed[] = [
   { name: "Reddit r/artificial", url: "https://www.reddit.com/r/artificial/top/.rss?t=day", category: "ai", weight: 0.8 },
   { name: "Reddit r/technology", url: "https://www.reddit.com/r/technology/top/.rss?t=day", category: "tech", weight: 0.8 },
 
+  // Só IA (mesmo nome do veículo principal, para não contar como duas fontes)
+  { name: "The Verge", url: "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", category: "ai", weight: 1.2 },
+  { name: "Ars Technica", url: "https://arstechnica.com/ai/feed/", category: "ai", weight: 1.2 },
+  { name: "Wired", url: "https://www.wired.com/feed/tag/ai/latest/rss", category: "ai", weight: 1.2 },
+  { name: "The Decoder", url: "https://the-decoder.com/feed/", category: "ai", weight: 1.2 },
+  { name: "GNews AI", url: gnews('OpenAI OR Anthropic OR DeepMind OR "AI model"'), category: "ai", weight: 1.2, publisherInTitle: true },
+  { name: "GNews AI regulation", url: gnews("AI regulation law"), category: "ai", weight: 1.2, publisherInTitle: true },
+
   // Geopolítica e tech
   { name: "Rest of World", url: "https://restofworld.org/feed/", category: "geo", weight: 1.2 },
   { name: "SCMP Tech", url: "https://www.scmp.com/rss/36/feed", category: "geo", weight: 1 },
   { name: "GNews chips", url: gnews("semiconductor OR chips export controls"), category: "geo", weight: 1.2, publisherInTitle: true },
   { name: "GNews US-China tech", url: gnews("US China technology AI"), category: "geo", weight: 1.2, publisherInTitle: true },
-  { name: "GNews AI regulation", url: gnews("AI regulation law"), category: "geo", weight: 1.2, publisherInTitle: true },
   { name: "GNews cyber", url: gnews("cyberattack state-sponsored hackers"), category: "geo", weight: 1, publisherInTitle: true },
 
   // Mercado

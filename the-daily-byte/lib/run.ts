@@ -1,5 +1,5 @@
 import { collect } from "./collect";
-import { rank } from "./rank";
+import { balance, rank } from "./rank";
 import { enrich, translateRoteiro, writeRoteiro } from "./script";
 import { fillImages } from "./images";
 import { getDigest, listDates, nextEpisode, saveDigest } from "./store";
@@ -78,7 +78,7 @@ export async function runDigest(
     if (!enriched.stories.length) throw new Error("as fontes não trouxeram notícias; mantive as que já estavam");
     if (enriched.error) throw new Error(`a IA falhou e mantive as notícias que já estavam (${enriched.error})`);
   }
-  const stories = keepRoteiroStories(enriched.stories.slice(0, 10), today);
+  const stories = keepRoteiroStories(balance(enriched.stories, 10), today);
   await fillImages(stories);
 
   const episodio = opts.withRoteiro && stories.length ? (today?.episodio ?? (await nextEpisode())) : today?.episodio;

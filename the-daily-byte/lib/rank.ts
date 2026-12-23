@@ -157,6 +157,8 @@ function buildEntityFinder(items: Item[]) {
   };
 }
 
+const MAX_MERGE_BONUS = 4;
+
 /**
  * Junta notícias que giram em torno da mesma empresa, pessoa ou saga
  * (ex.: seis notícias sobre a Nvidia viram um cartão só, com os desdobramentos listados).
@@ -166,6 +168,8 @@ function mergeByEntity(ordered: Story[], items: Item[]): Story[] {
   const entitiesOf = buildEntityFinder(items);
   const owners = new Map<string, Story>();
   const out: Story[] = [];
+  // Assunto com muito desdobramento sobe, mas com teto, para não esmagar o resto da edição.
+  const base = new Map<Story, number>();
   for (const s of ordered) {
     const ents = entitiesOf(s.title);
     let owner: Story | undefined;
@@ -188,17 +192,41 @@ function mergeByEntity(ordered: Story[], items: Item[]): Story[] {
       if (!owner.sources.some((y) => y.name.toLowerCase() === x.name.toLowerCase())) owner.sources.push(x);
     }
     owner.image = owner.image ?? s.image;
-    owner.score = Math.round((Math.max(owner.score, s.score) + 0.5) * 10) / 10;
+    if (!base.has(owner)) base.set(owner, owner.score);
+    const bonus = Math.min(MAX_MERGE_BONUS, owner.related.length * 0.5);
+    owner.score = Math.round((base.get(owner)! + bonus) * 10) / 10;
     const n = owner.sources.length;
     owner.whyRanked = owner.whyRanked.replace(/^\d+ \S+/, `${n} ${n === 1 ? "fonte" : "fontes"}`);
   }
   return out;
 }
 
-/**
- * Escolhe as melhores histórias do dia. Garante espaço para geopolítica e IA
- * quando existirem, para o painel não virar só uma categoria.
- */
+/** Equilíbrio da edição: pelo menos isto de cada seção (quando houver notícia)... */
+const MIN: Partial<Record<Category, number>> = { ai: 4 };
+/** ...e no máximo isto. Só passa do limite se faltar notícia das outras seções. */
+const MAX: Partial<Record<Category, number>> = { geo: 3 };
+
+/** Escolhe as notícias da edição pela nota, respeitando MIN e MAX. `extraMin` dá folga para as que a IA vai juntar. */
+export function balance(stories: Story[], limit: number, extraMin = 0): Story[] {
+  const sorted = [...stories].sort((a, b) => b.score - a.score);
+  const picked = new Set<Story>();
+  const count = (c: Category) => [...picked].filter((s) => s.category === c).length;
+
+  for (const [cat, min] of Object.entries(MIN) as [Category, number][]) {
+    for (const s of sorted.filter((x) => x.category === cat).slice(0, min + extraMin)) picked.add(s);
+  }
+  for (const s of sorted) {
+    if (picked.size >= limit) break;
+    if (count(s.category) < (MAX[s.category] ?? Infinity)) picked.add(s);
+  }
+  for (const s of sorted) {
+    if (picked.size >= limit) break;
+    picked.add(s);
+  }
+  return sorted.filter((s) => picked.has(s));
+}
+
+/** Agrupa, pontua e escolhe as candidatas do dia, com folga de IA para depois da junção feita pela IA. */
 export function rank(
   items: Item[],
   now: number,
@@ -214,30 +242,5 @@ export function rank(
     groups.map(({ g }) => toStory(g, now)),
     items,
   );
-  const selected = stories.slice(0, limit);
-  const rest = stories.slice(limit);
-
-  const guarantee: [Category, number][] = [
-    ["geo", 2],
-    ["ai", 2],
-  ];
-  for (const [cat, min] of guarantee) {
-    while (selected.filter((s) => s.category === cat).length < min) {
-      const idx = rest.findIndex((s) => s.category === cat);
-      if (idx === -1) break;
-      // troca pelo item mais fraco de uma categoria que já passa do mínimo
-      let victim = -1;
-      for (let i = selected.length - 1; i >= 0; i--) {
-        const c = selected[i].category;
-        const need = guarantee.find(([k]) => k === c)?.[1] ?? 0;
-        if (selected.filter((s) => s.category === c).length > need) {
-          victim = i;
-          break;
-        }
-      }
-      if (victim === -1) break;
-      selected[victim] = rest.splice(idx, 1)[0];
-    }
-  }
-  return selected.sort((a, b) => b.score - a.score);
+  return balance(stories, limit, 2);
 }

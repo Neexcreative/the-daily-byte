@@ -9,7 +9,7 @@ type Extra = {
 };
 
 const parser: Parser<object, Extra> = new Parser({
-  timeout: 12000,
+  timeout: 20000,
   headers: { "User-Agent": "TheDailyByte/1.0 (+news digest)" },
   customFields: {
     item: [
@@ -53,6 +53,11 @@ function imageOf(entry: Parser.Item & Extra): string | undefined {
   return okImage(m?.[1]);
 }
 
+// Dica de bolsa e cotação do dia não são notícia para o jornal (queda do setor, "chip stocks slide", continua entrando).
+const STOCK_TITLE =
+  /\bstock\b|\bstocks to (?:buy|watch)\b|price target|top pick|should you buy|must-owns?\b|dow jones|\bshares (?:jump|surge|soar|rise|fall|drop|slip|rally)|\((?:NASDAQ|NYSE)?:?\s?[A-Z]{2,5}\)$/i;
+const STOCK_SOURCE = /motley fool|24\/7 wall|tradingview|seeking alpha|simply wall|zacks|benzinga|tipranks|investorplace/i;
+
 const MAX_AGE_MS = 36 * 3600 * 1000;
 
 function clean(s: string | undefined, max = 400): string {
@@ -81,6 +86,8 @@ async function readFeed(feed: Feed, now: number): Promise<Item[]> {
         title = title.slice(0, idx).trim();
       }
     }
+
+    if (STOCK_TITLE.test(title) || STOCK_SOURCE.test(source)) continue;
 
     items.push({
       title,
