@@ -3,6 +3,7 @@ import { isAuthed } from "@/lib/auth";
 import { longDate } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
+import { roteiroMarkdown } from "@/lib/roteiro-md";
 import { getDigest, listDates } from "@/lib/store";
 import CopyButton from "../CopyButton";
 import Masthead from "../Masthead";
@@ -39,15 +40,7 @@ export default async function RoteiroPage({ searchParams }: { searchParams: Prom
   const translated = lang === "en" && !!digest?.roteiroEn;
   const r = translated ? digest?.roteiroEn : digest?.roteiro;
 
-  const withSources =
-    r && digest
-      ? `${r.titulo}\n\n${r.narracao}\n\n## ${t("FONTES", "SOURCES")}\n\n${r.blocos
-          .map((b) => {
-            const s = digest.stories.find((x) => x.id === b.storyId);
-            return `${b.titulo || b.assunto}: ${s?.sources.map((x) => x.url).join(" , ") ?? ""}`;
-          })
-          .join("\n")}`
-      : "";
+  const withSources = r && digest ? roteiroMarkdown(r, digest.stories, lang) : "";
 
   return (
     <>
@@ -79,7 +72,7 @@ export default async function RoteiroPage({ searchParams }: { searchParams: Prom
               </span>
               <CopyButton text={r.narracao} label={t("Copiar roteiro", "Copy script")} />
               <CopyButton text={withSources} label={t("Copiar com fontes", "Copy with sources")} />
-              <RoteiroButton date={date} />
+              <RoteiroButton date={date} saveFile />
               {lang === "en" && !translated && <TranslateButton date={date} />}
             </div>
 

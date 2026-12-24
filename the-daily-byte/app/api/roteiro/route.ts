@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAuthed } from "@/lib/auth";
+import { roteiroMarkdown } from "@/lib/roteiro-md";
 import { rewriteRoteiro } from "@/lib/run";
 
 export const maxDuration = 300;
@@ -13,7 +14,9 @@ export async function POST(req: Request) {
   const { date } = (await req.json().catch(() => ({}))) as { date?: string };
   try {
     const digest = await rewriteRoteiro(date);
-    return NextResponse.json({ ok: true, date: digest.date, titulo: digest.roteiro?.titulo });
+    // O roteiro novo é sempre em português: a tradução some ao reescrever.
+    const markdown = digest.roteiro ? roteiroMarkdown(digest.roteiro, digest.stories, "pt") : undefined;
+    return NextResponse.json({ ok: true, date: digest.date, titulo: digest.roteiro?.titulo, markdown });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }

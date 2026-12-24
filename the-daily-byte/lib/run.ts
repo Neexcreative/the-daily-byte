@@ -2,6 +2,7 @@ import { collect } from "./collect";
 import { balance, rank } from "./rank";
 import { enrich, translateRoteiro, writeRoteiro } from "./script";
 import { fillImages } from "./images";
+import { resolveLinks } from "./gnews";
 import { getDigest, listDates, nextEpisode, saveDigest } from "./store";
 import { sendEmail } from "./email";
 import type { Digest, Story } from "./types";
@@ -36,7 +37,8 @@ function keepRoteiroStories(fresh: Story[], prev: Digest | null): Story[] {
     const old = prev.stories.find((s) => s.id === storyId);
     if (!old || kept.has(old.id)) continue;
     // Link ou título: o Google News às vezes troca o link da mesma matéria.
-    const refs = new Set(old.sources.flatMap((x) => [x.url, x.title.toLowerCase()]));
+    // O link do Google guardado em gnews reconhece a mesma matéria antes da conversão.
+    const refs = new Set(old.sources.flatMap((x) => [x.url, x.gnews ?? x.url, x.title.toLowerCase()]));
     const i = out.findIndex(
       (s) => !kept.has(s.id) && (s.id === old.id || s.sources.some((x) => refs.has(x.url) || refs.has(x.title.toLowerCase()))),
     );
@@ -65,7 +67,13 @@ export async function runDigest(
   for (const d of dates) {
     if (d === date) continue;
     const prev = await getDigest(d);
-    prev?.stories.forEach((s) => s.sources.forEach((x) => exclude.add(x.url)));
+    // A coleta traz o link do Google; a edição salva pode ter o original. Exclui os dois.
+    prev?.stories.forEach((s) =>
+      s.sources.forEach((x) => {
+        exclude.add(x.url);
+        if (x.gnews) exclude.add(x.gnews);
+      }),
+    );
     break;
   }
 
@@ -79,6 +87,8 @@ export async function runDigest(
     if (enriched.error) throw new Error(`a IA falhou e mantive as notícias que já estavam (${enriched.error})`);
   }
   const stories = keepRoteiroStories(balance(enriched.stories, 10), today);
+  // Antes das fotos: com o link original dá para ler a og:image da matéria.
+  await resolveLinks(stories);
   await fillImages(stories);
 
   const episodio = opts.withRoteiro && stories.length ? (today?.episodio ?? (await nextEpisode())) : today?.episodio;
@@ -139,6 +149,8 @@ export async function rewriteRoteiro(date?: string): Promise<Digest> {
   if (!digest.stories.length) throw new Error("a edição não tem notícias");
 
   digest.episodio ??= await nextEpisode();
+  // Edições salvas antes da conversão (ou em que ela falhou) ainda têm links do Google.
+  await resolveLinks(digest.stories);
   const written = await writeRoteiro(digest.stories, { previous: digest.roteiro, episodio: digest.episodio });
   if (!written.roteiro) throw new Error(written.error ?? "a IA não devolveu roteiro");
   digest.roteiro = { ...written.roteiro, writtenAt: new Date().toISOString() };

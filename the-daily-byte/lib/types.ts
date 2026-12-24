@@ -19,7 +19,14 @@ export type Item = {
   image?: string;
 };
 
-export type SourceRef = { name: string; url: string; title: string; image?: string };
+export type SourceRef = {
+  name: string;
+  url: string;
+  title: string;
+  image?: string;
+  /** Link do Google News de onde veio, quando `url` já é o link original da matéria. */
+  gnews?: string;
+};
 
 export type Story = {
   id: string;
