@@ -38,6 +38,15 @@ const FONTS = [
   { name: "IBM Plex Mono", role: ["Rótulos, números e horários", "Labels, numbers and times"], cls: "f-mono", sample: ["[ IA ] #01 · 21:00", "[ AI ] #01 · 21:00"], weights: [400, 500, 600], file: "IBMPlexMono", gf: "IBM+Plex+Mono" },
 ] as const;
 
+const CAROUSEL = [
+  { name: ["1. Capa", "1. Cover"], note: ["Colagem com os 4 temas, logo e data.", "Collage with the 4 topics, logo and date."] },
+  { name: ["2. Notícia 01", "2. Story 01"], note: ["Foto original, título e resumo.", "Original photo, title and summary."] },
+  { name: ["3. Notícia 02", "3. Story 02"], note: ["Foto larga: título e resumo sobem.", "Wide photo: title and summary move up."] },
+  { name: ["4. Notícia 03", "4. Story 03"], note: ["Rosto sempre livre de etiquetas.", "Faces always clear of labels."] },
+  { name: ["5. Notícia 04", "5. Story 04"], note: ["Mesma estrutura nas quatro notícias.", "Same structure on all four stories."] },
+  { name: ["6. CTA", "6. CTA"], note: ["Logo grande, @ e uma pergunta.", "Large logo, handle and one question."] },
+] as const;
+
 export default async function MarcaPage() {
   if (!(await isAuthed())) redirect("/login");
 
@@ -179,6 +188,60 @@ export default async function MarcaPage() {
           <a href={`https://instagram.com/${INSTAGRAM}`} target="_blank" rel="noopener noreferrer">
             @{INSTAGRAM}
           </a>
+        </p>
+
+        <h2 className="kit-h">
+          <span className="mono">05</span> {t("Capa e carrossel", "Cover and carousel")}
+        </h2>
+        <div className="kit-grid">
+          <article className="kit-card wide">
+            <div className="kit-prev tall">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/modelos/reels-capa.webp" width={810} height={1440} loading="lazy" alt={t("Capa de Reels", "Reels cover")} />
+            </div>
+            <div className="kit-meta">
+              <h3>{t("Capa de Reels", "Reels cover")}</h3>
+              <p>
+                {t(
+                  "Modelo aprovado em 24.12.2026. A cada edição mudam as fotos, os títulos, os resumos e a data.",
+                  "Template approved on 24.12.2026. Each edition changes the photos, titles, summaries and date.",
+                )}
+              </p>
+              <span className="mono kit-size">1080 × 1920 px</span>
+              <div className="kit-dl">
+                <a className="btn" href="/brand/modelos/reels-capa.png" download>
+                  ↓ PNG
+                </a>
+                <a className="btn" href="/brand/modelos/the-daily-byte-modelos.zip" download>
+                  ↓ {t("As 7 artes", "All 7 images")} (.zip)
+                </a>
+              </div>
+            </div>
+          </article>
+          {CAROUSEL.map((c, i) => (
+            <article key={c.name[0]} className="kit-card">
+              <div className="kit-prev">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/brand/modelos/carrossel-${i + 1}.webp`} width={1080} height={1080} loading="lazy" alt={both(c.name)} />
+              </div>
+              <div className="kit-meta">
+                <h3>{both(c.name)}</h3>
+                <p>{both(c.note)}</p>
+                <span className="mono kit-size">1080 × 1080 px</span>
+                <div className="kit-dl">
+                  <a className="btn" href={`/brand/modelos/carrossel-${i + 1}.png`} download>
+                    ↓ PNG
+                  </a>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+        <p className="kit-note">
+          {t(
+            "As artes são da edição de 24.12.2026 e servem de modelo. As fotos são de sites de notícia: ponha a fonte na legenda do post.",
+            "These images are from the 24.12.2026 edition and serve as templates. The photos come from news sites: credit the source in the post caption.",
+          )}
         </p>
       </main>
     </>

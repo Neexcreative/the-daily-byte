@@ -400,6 +400,7 @@ body { background-image: linear-gradient(rgba(10,10,10,.045) 1px, transparent 1p
 .kit-prev.s-red { background-color: var(--red); }
 .kit-prev img { display: block; width: 100%; height: auto; }
 .kit-card.wide .kit-prev img { width: min(560px, 86%); padding: 28px 0; filter: drop-shadow(0 10px 20px rgba(0,0,0,.25)); }
+.kit-card.wide .kit-prev.tall img { width: min(300px, 80%); }
 .kit-prev .kit-icon { width: 120px; height: 120px; margin: 32px auto; border-radius: 22px; }
 .kit-meta { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 18px; border-top: 2px solid var(--ink); min-width: 0; }
 .kit-meta h3 { margin: 0; font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 24px; line-height: 1; }
@@ -427,6 +428,7 @@ body { background-image: linear-gradient(rgba(10,10,10,.045) 1px, transparent 1p
   .kit-grid { grid-template-columns: minmax(0, 1fr); }
   .kit-card.wide { flex-direction: column; }
   .kit-card.wide .kit-prev { min-height: 160px; }
+  .kit-card.wide .kit-prev.tall, .kit-card.wide .kit-prev.tall + .kit-meta { flex: none; }
   .kit-card.wide .kit-meta { border-left: 0; border-top: 2px solid var(--ink); }
   .kit-colors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kit-font { grid-template-columns: minmax(0, 1fr); }
