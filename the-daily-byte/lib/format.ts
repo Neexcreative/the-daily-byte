@@ -64,3 +64,7 @@ export function keywordOf(
   const best = words.sort((a, b) => b.length - a.length)[0];
   return (best ?? "").toUpperCase().slice(0, 14);
 }
+
+/** Quantas notícias dá para escolher à mão para um roteiro. */
+export const MIN_PICKS = 2;
+export const MAX_PICKS = 4;

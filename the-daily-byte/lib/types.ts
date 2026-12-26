@@ -80,6 +80,8 @@ export type Roteiro = {
   seconds: number;
   /** Quando este roteiro foi escrito (pode ser depois da coleta, ao pedir um roteiro novo). */
   writtenAt?: string;
+  /** Ids das notícias escolhidas à mão, na ordem. Vazio quando a IA escolheu. */
+  escolhidas?: string[];
 };
 
 export type Digest = {

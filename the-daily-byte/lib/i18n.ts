@@ -39,6 +39,9 @@ export const whyText = (w: string, l: Lang) =>
 // Mensagens do servidor (erros e diagnóstico) nascem em português.
 const SERVER_EN: [string, string][] = [
   ["nenhuma edição para escrever o roteiro", "there is no edition to write a script for"],
+  ["uma notícia escolhida saiu da edição; atualize a página", "a picked story left this edition; reload the page"],
+  ["a IA deixou de fora uma notícia escolhida", "the AI left out a picked story"],
+  ["escolha de 2 a 4 notícias", "pick 2 to 4 stories"],
   ["a edição não tem notícias", "this edition has no stories"],
   ["a edição não tem roteiro para traduzir", "this edition has no script to translate"],
   ["a tradução veio incompleta", "the translation came back incomplete"],

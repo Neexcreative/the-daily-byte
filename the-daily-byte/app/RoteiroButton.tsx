@@ -12,7 +12,18 @@ const FILE = "roteiro.md";
  * Pede um roteiro novo para a edição, sem coletar as notícias de novo.
  * Com saveFile, grava o roteiro com fontes em roteiro.md na pasta escolhida (ou oferece baixar).
  */
-export default function RoteiroButton({ date, label, saveFile }: { date?: string; label?: string; saveFile?: boolean }) {
+export default function RoteiroButton({
+  date,
+  label,
+  saveFile,
+  ids,
+}: {
+  date?: string;
+  label?: string;
+  saveFile?: boolean;
+  /** Mantém as notícias escolhidas à mão no roteiro anterior. */
+  ids?: string[];
+}) {
   const router = useRouter();
   const lang = useLang();
   const t = tr(lang);
@@ -58,7 +69,7 @@ export default function RoteiroButton({ date, label, saveFile }: { date?: string
             const res = await fetch("/api/roteiro", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ date }),
+              body: JSON.stringify({ date, ids }),
             });
             const data = (await res.json().catch(() => ({}))) as { error?: string; markdown?: string };
             if (!res.ok) throw new Error(data.error ?? String(res.status));

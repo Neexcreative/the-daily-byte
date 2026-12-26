@@ -72,7 +72,7 @@ export default async function RoteiroPage({ searchParams }: { searchParams: Prom
               </span>
               <CopyButton text={r.narracao} label={t("Copiar roteiro", "Copy script")} />
               <CopyButton text={withSources} label={t("Copiar com fontes", "Copy with sources")} />
-              <RoteiroButton date={date} saveFile />
+              <RoteiroButton date={date} ids={digest.roteiro?.escolhidas} saveFile />
               {lang === "en" && !translated && <TranslateButton date={date} />}
             </div>
 

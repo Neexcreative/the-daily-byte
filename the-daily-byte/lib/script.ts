@@ -2,7 +2,7 @@ import type { Item, Roteiro, Story } from "./types";
 import { CATEGORY_LABEL } from "./types";
 import { articleText } from "./article";
 
-const MIN_WORDS = 700; // abaixo disso o episódio fica curto demais para o YouTube
+const MIN_WORDS = 175; // por notícia; abaixo disso o episódio fica curto demais para o YouTube
 const WPS = 2.5; // palavras por segundo, fala natural
 
 const VOICE = `Voz: direta, estratégica, humana, prática e confiante. Frases curtas quando a mensagem precisa de impacto. Português do Brasil, falado, fácil de gravar.
@@ -325,14 +325,17 @@ A inteligência artificial está aumentando a produtividade das empresas, mas ta
 /**
  * Escreve o roteiro do episódio: vídeo longo para o YouTube (uns 6 a 9 minutos),
  * com 4 notícias. Cada bloco funciona sozinho como corte para o Instagram.
+ * Com `picked`, usa todas as notícias recebidas, na ordem recebida; sem isso, a IA escolhe.
  */
 export async function writeRoteiro(
   stories: Story[],
-  opts: { previous?: Roteiro; episodio?: number } = {},
+  opts: { previous?: Roteiro; episodio?: number; picked?: boolean } = {},
 ): Promise<{ roteiro?: Roteiro; error?: string }> {
-  const candidates = [...stories]
-    .sort((a, b) => (b.controversy ?? 0) - (a.controversy ?? 0) || b.score - a.score)
-    .slice(0, 6);
+  const candidates = opts.picked
+    ? stories
+    : [...stories]
+        .sort((a, b) => (b.controversy ?? 0) - (a.controversy ?? 0) || b.score - a.score)
+        .slice(0, 6);
   if (candidates.length < 2) return { error: "poucas notícias para montar o roteiro" };
   const topics = Math.min(4, candidates.length);
 
@@ -379,7 +382,11 @@ Exemplo de um bloco no estilo certo:
 ${STYLE_SAMPLE}
 
 Estrutura:
-- Escolha EXATAMENTE ${topics} notícias da lista, todas sobre fatos diferentes, priorizando as mais polêmicas e com mais material. Ordene para prender a atenção.
+${
+    opts.picked
+      ? `- Use TODAS as ${topics} notícias da lista, uma por bloco, na MESMA ordem em que aparecem. O Marlon já escolheu: não troque, não junte e não pule nenhuma.`
+      : `- Escolha EXATAMENTE ${topics} notícias da lista, todas sobre fatos diferentes, priorizando as mais polêmicas e com mais material. Ordene para prender a atenção.`
+  }
 - "apresentacao": 2 a 3 frases que vêm depois do "Bom dia" e das boas-vindas (que o sistema já escreve). Comece com "Hoje eu trouxe ${NUM_PT[topics]} notícias importantes sobre ..." e depois uma frase que antecipa os assuntos. Não escreva saudação nem "vamos direto à primeira notícia".
 - "blocos": um por notícia, com:
   - "storyId": o id da lista.
@@ -402,11 +409,13 @@ Responda APENAS com JSON, sem markdown:
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const raw = (await gemini(system, list + feedback)) as RawRoteiro;
-      const ids = new Set(candidates.map((s) => s.id));
+      const order = candidates.map((s) => s.id);
+      const ids = new Set(order);
       const seen = new Set<string>();
       const blocos = (raw.blocos ?? [])
         .filter((b) => b.storyId && ids.has(b.storyId) && b.texto && !seen.has(b.storyId) && seen.add(b.storyId))
         .slice(0, 5)
+        .sort((a, b) => (opts.picked ? order.indexOf(a.storyId!) - order.indexOf(b.storyId!) : 0))
         .map((b, i) => ({
           storyId: String(b.storyId),
           assunto: String(b.assunto ?? ""),
@@ -429,7 +438,7 @@ Responda APENAS com JSON, sem markdown:
         words,
         seconds: Math.round(words / WPS),
       };
-      const ok = blocos.length >= topics && words >= MIN_WORDS;
+      const ok = blocos.length >= topics && words >= MIN_WORDS * topics;
       if (!best || ok || blocos.length > best.blocos.length) best = roteiro;
       if (ok) return { roteiro };
       feedback = `\n\nATENÇÃO: a tentativa anterior teve ${blocos.length} notícias e ${words} palavras. Corrija: exatamente ${topics} notícias com ids da lista, cada "texto" com 170 a 260 palavras.`;
@@ -439,6 +448,8 @@ Responda APENAS com JSON, sem markdown:
       break;
     }
   }
+  // Faltou uma notícia escolhida: melhor avisar do que trocar o roteiro por um incompleto.
+  if (opts.picked && best && best.blocos.length < topics) return { error: "a IA deixou de fora uma notícia escolhida" };
   return best && best.blocos.length ? { roteiro: best, error: lastError } : { error: lastError };
 }
 

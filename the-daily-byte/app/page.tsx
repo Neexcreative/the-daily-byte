@@ -18,6 +18,7 @@ import { getDigest, listDates, storageMode } from "@/lib/store";
 import type { Category, Roteiro, Story } from "@/lib/types";
 import CopyButton from "./CopyButton";
 import Masthead from "./Masthead";
+import { PickBar, PickButton, PicksProvider } from "./Picks";
 import RefreshButton from "./RefreshButton";
 import RoteiroButton from "./RoteiroButton";
 import Thumb from "./Thumb";
@@ -169,6 +170,7 @@ function StoryCard({
               +{related.length} {related.length === 1 ? t("desdobramento", "related") : t("desdobramentos", "related")}
             </span>
           )}
+          <PickButton id={s.id} title={title} />
         </div>
       </div>
     </article>
@@ -180,6 +182,7 @@ function RoteiroPanel({
   date,
   hasStories,
   translated,
+  picked,
   lang,
 }: {
   roteiro: Roteiro | undefined;
@@ -187,6 +190,8 @@ function RoteiroPanel({
   hasStories: boolean;
   /** Se o roteiro mostrado já é a versão em inglês. */
   translated: boolean;
+  /** Notícias escolhidas à mão neste roteiro. */
+  picked: string[] | undefined;
   lang: Lang;
 }) {
   const t = tr(lang);
@@ -250,20 +255,25 @@ function RoteiroPanel({
             </div>
             <div className="ragain">
               <p>
-                {t(
-                  "Não gostou? Pede outra versão com as mesmas notícias de hoje.",
-                  "Not happy with it? Ask for another version with the same stories.",
-                )}
+                {picked
+                  ? t(
+                      "Este roteiro usa as notícias que você escolheu, e uma nova versão mantém a escolha. Para trocar, marca outras na lista.",
+                      "This script uses the stories you picked, and a new version keeps them. To change them, pick others in the list.",
+                    )
+                  : t(
+                      "Não gostou? Pede outra versão, ou marca na lista as notícias que você quer.",
+                      "Not happy with it? Ask for another version, or pick the stories you want in the list.",
+                    )}
               </p>
-              <RoteiroButton date={date} />
+              <RoteiroButton date={date} ids={picked} />
             </div>
           </>
         ) : hasStories ? (
           <div className="rempty">
             <p>
               {t(
-                "As notícias de hoje já estão aqui. Quando for gravar, escreve o roteiro: leva uns segundos.",
-                "Today's stories are here. When you are ready to record, write the script: it takes a few seconds.",
+                "As notícias de hoje já estão aqui. Marca as que você quer no roteiro, ou deixa a IA escolher.",
+                "Today's stories are here. Pick the ones you want in the script, or let the AI choose.",
               )}
             </p>
             <RoteiroButton date={date} label={t("Escrever roteiro", "Write script")} />
@@ -302,7 +312,7 @@ export default async function Home({
   const inRoteiro = new Set(digest?.roteiro?.blocos.map((b) => b.storyId) ?? []);
 
   return (
-    <>
+    <PicksProvider date={current} valid={all.map((s) => s.id)}>
       <Masthead 
         left={current ? longDate(current, lang) : t("Sem edição", "No edition")}
         ticker={all.map((s) => storyTitle(s, lang))}
@@ -400,6 +410,7 @@ export default async function Home({
 
         <RoteiroPanel
           roteiro={(lang === "en" && digest?.roteiroEn) || digest?.roteiro}
+          picked={digest?.roteiro?.escolhidas}
           translated={lang === "en" && !!digest?.roteiroEn}
           lang={lang}
           date={current}
@@ -423,6 +434,7 @@ export default async function Home({
           </a>
         </div>
       </footer>
-    </>
+      <PickBar />
+    </PicksProvider>
   );
 }

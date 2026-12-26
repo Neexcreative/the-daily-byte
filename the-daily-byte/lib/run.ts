@@ -140,20 +140,30 @@ export function refreshNews(): Promise<Digest> {
 /**
  * Escreve um roteiro novo para uma edição já coletada, sem buscar as notícias de novo.
  * Leva poucos segundos e pode ser chamado a qualquer hora.
+ * Com `ids`, o roteiro usa exatamente essas notícias, nessa ordem; sem ids, a IA escolhe.
  */
-export async function rewriteRoteiro(date?: string): Promise<Digest> {
+export async function rewriteRoteiro(date?: string, ids?: string[]): Promise<Digest> {
   const dates = await listDates(14);
   const target = date && dates.includes(date) ? date : dates[0];
   const digest = target ? await getDigest(target) : null;
   if (!digest) throw new Error("nenhuma edição para escrever o roteiro");
   if (!digest.stories.length) throw new Error("a edição não tem notícias");
+  const picked = ids?.map((id) => {
+    const story = digest.stories.find((s) => s.id === id);
+    if (!story) throw new Error("uma notícia escolhida saiu da edição; atualize a página");
+    return story;
+  });
 
   digest.episodio ??= await nextEpisode();
   // Edições salvas antes da conversão (ou em que ela falhou) ainda têm links do Google.
   await resolveLinks(digest.stories);
-  const written = await writeRoteiro(digest.stories, { previous: digest.roteiro, episodio: digest.episodio });
+  const written = await writeRoteiro(picked ?? digest.stories, {
+    previous: digest.roteiro,
+    episodio: digest.episodio,
+    picked: !!picked,
+  });
   if (!written.roteiro) throw new Error(written.error ?? "a IA não devolveu roteiro");
-  digest.roteiro = { ...written.roteiro, writtenAt: new Date().toISOString() };
+  digest.roteiro = { ...written.roteiro, writtenAt: new Date().toISOString(), escolhidas: ids };
   delete digest.roteiroEn;
   await saveDigest(digest);
   return digest;
