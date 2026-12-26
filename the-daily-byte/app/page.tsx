@@ -13,9 +13,9 @@ import {
   type Lang,
 } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { BRAND_URL, INSTAGRAM, keywordOf, longDate } from "@/lib/format";
+import { BRAND_URL, INSTAGRAM, keywordOf, longDate, relatedId } from "@/lib/format";
 import { getDigest, listDates, storageMode } from "@/lib/store";
-import type { Category, Roteiro, Story } from "@/lib/types";
+import type { Category, RelatedRef, Roteiro, Story } from "@/lib/types";
 import CopyButton from "./CopyButton";
 import Masthead from "./Masthead";
 import { PickBar, PickButton, PicksProvider } from "./Picks";
@@ -75,6 +75,25 @@ function sizeOf(i: number): Size {
 
 // Superfícies alternam como no design system: vermelho, preto e branco.
 const SURFACE: Record<Size, string> = { hero: "s-red", tall: "s-ink", wide: "s-white", std: "s-white" };
+
+/** Desdobramentos com o "+" para entrar no roteiro como notícia própria. */
+function RelatedList({ items, lang }: { items: RelatedRef[]; lang: Lang }) {
+  return (
+    <ul>
+      {items.map((r) => (
+        <li key={r.url}>
+          <div>
+            <a href={r.url} target="_blank" rel="noopener noreferrer">
+              {relatedTitle(r, lang)}
+            </a>
+            <span>{r.source}</span>
+          </div>
+          <PickButton id={relatedId(r.title)} title={relatedTitle(r, lang)} mini />
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function StoryCard({
   s,
@@ -143,16 +162,7 @@ function StoryCard({
         {showRelated > 0 && related.length > 0 && (
           <div className="related">
             <h4>{t("Desdobramentos", "Related")}</h4>
-            <ul>
-              {related.slice(0, showRelated).map((r) => (
-                <li key={r.url}>
-                  <a href={r.url} target="_blank" rel="noopener noreferrer">
-                    {relatedTitle(r, lang)}
-                  </a>
-                  <span>{r.source}</span>
-                </li>
-              ))}
-            </ul>
+            <RelatedList items={related.slice(0, showRelated)} lang={lang} />
           </div>
         )}
 
@@ -166,9 +176,14 @@ function StoryCard({
             {size === "std" && s.sources.length > 3 && <span className="more">+{s.sources.length - 3}</span>}
           </div>
           {size === "std" && related.length > 0 && (
-            <span className="more">
-              +{related.length} {related.length === 1 ? t("desdobramento", "related") : t("desdobramentos", "related")}
-            </span>
+            <details className="related-more">
+              <summary className="more">
+                +{related.length} {related.length === 1 ? t("desdobramento", "related") : t("desdobramentos", "related")}
+              </summary>
+              <div className="related">
+                <RelatedList items={related.slice(0, 5)} lang={lang} />
+              </div>
+            </details>
           )}
           <PickButton id={s.id} title={title} />
         </div>
@@ -232,7 +247,10 @@ function RoteiroPanel({
               {roteiro.blocos.map((b, i) => (
                 <li key={b.storyId}>
                   <span className="at mono">{times?.blocos[i]}</span>
-                  <b>{b.titulo || b.assunto}</b>
+                  <b>
+                    {b.extra && <span className="extra">Extra</span>}
+                    {b.titulo || b.assunto}
+                  </b>
                   <p>{firstLine(b.texto)}</p>
                   <div className="rcut">
                     <CopyButton text={b.texto} label={t("Copiar corte", "Copy clip")} />
@@ -312,7 +330,7 @@ export default async function Home({
   const inRoteiro = new Set(digest?.roteiro?.blocos.map((b) => b.storyId) ?? []);
 
   return (
-    <PicksProvider date={current} valid={all.map((s) => s.id)}>
+    <PicksProvider date={current} valid={all.flatMap((s) => [s.id, ...(s.related ?? []).map((r) => relatedId(r.title))])}>
       <Masthead 
         left={current ? longDate(current, lang) : t("Sem edição", "No edition")}
         ticker={all.map((s) => storyTitle(s, lang))}

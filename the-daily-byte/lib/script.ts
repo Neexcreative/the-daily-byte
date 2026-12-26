@@ -1,6 +1,7 @@
 import type { Item, Roteiro, Story } from "./types";
 import { CATEGORY_LABEL } from "./types";
 import { articleText } from "./article";
+import { MAIN_PICKS } from "./format";
 
 const MIN_WORDS = 175; // por notícia; abaixo disso o episódio fica curto demais para o YouTube
 const WPS = 2.5; // palavras por segundo, fala natural
@@ -276,9 +277,9 @@ function abertura(episodio: number | undefined, apresentacao: string): string {
     .join("\n\n");
 }
 
-function encerramento(total: number, pergunta: string): string {
+function encerramento(total: number, pergunta: string, extra = false): string {
   return [
-    `E essas foram as ${NUM_PT[total] ?? total} principais notícias do nosso The Daily Byte de hoje.`,
+    `E essas foram as ${NUM_PT[total] ?? total} principais notícias${extra ? ", e mais uma extra," : ""} do nosso The Daily Byte de hoje.`,
     "Agora eu quero saber a sua opinião.",
     pergunta.trim(),
     "Deixa sua opinião aqui nos comentários.",
@@ -293,7 +294,7 @@ function encerramento(total: number, pergunta: string): string {
 export function roteiroMarkdown(r: Pick<Roteiro, "gancho" | "blocos" | "fechamento">, en = false): string {
   const blocos = r.blocos.map(
     (b, i) =>
-      `## ${String(i + 1).padStart(2, "0")} — ${(b.titulo || b.assunto).toUpperCase()}\n\n${[b.transicao, b.texto]
+      `## ${b.extra ? "EXTRA" : String(i + 1).padStart(2, "0")} — ${(b.titulo || b.assunto).toUpperCase()}\n\n${[b.transicao, b.texto]
         .filter(Boolean)
         .join("\n\n")}`,
   );
@@ -337,7 +338,10 @@ export async function writeRoteiro(
         .sort((a, b) => (b.controversy ?? 0) - (a.controversy ?? 0) || b.score - a.score)
         .slice(0, 6);
   if (candidates.length < 2) return { error: "poucas notícias para montar o roteiro" };
-  const topics = Math.min(4, candidates.length);
+  const topics = opts.picked ? candidates.length : Math.min(MAIN_PICKS, candidates.length);
+  // A quinta escolhida é a extra: bloco curto no fim, fora da conta das principais.
+  const extra = topics > MAIN_PICKS;
+  const main = Math.min(MAIN_PICKS, topics);
 
   // Texto das matérias: o resumo de 2 frases não sustenta um bloco de 1 a 2 minutos.
   const material = await Promise.all(
@@ -358,7 +362,10 @@ export async function writeRoteiro(
         `resumo: ${s.summary ?? ""}`,
         `fontes: ${s.sources.map((x) => `${x.name} ("${x.title}")`).join("; ")}`,
         related ? `outros fatos do mesmo assunto:\n${related}` : "",
-        material[i] ? `trecho da matéria (pode estar em inglês):\n${material[i]}` : "",
+        material[i]
+          ? `trecho da matéria (pode estar em inglês):\n${material[i]}`
+          : "trecho da matéria: não disponível. Fique no que o título e o resumo dizem e complete com contexto geral, sem inventar fatos.",
+        extra && i === main ? "Esta é a notícia EXTRA do episódio." : "",
       ]
         .filter(Boolean)
         .join("\n");
@@ -384,16 +391,20 @@ ${STYLE_SAMPLE}
 Estrutura:
 ${
     opts.picked
-      ? `- Use TODAS as ${topics} notícias da lista, uma por bloco, na MESMA ordem em que aparecem. O Marlon já escolheu: não troque, não junte e não pule nenhuma.`
+      ? `- Use TODAS as ${topics} notícias da lista, uma por bloco, na MESMA ordem em que aparecem. O Marlon já escolheu: não troque, não junte e não pule nenhuma. Se duas forem do mesmo assunto, não repita os mesmos fatos.${
+          extra
+            ? `\n- A última é a notícia EXTRA: "texto" de 90 a 140 palavras, e a "transicao" avisa que é um extra (ex.: "E antes de encerrar, eu separei uma notícia extra.").`
+            : ""
+        }`
       : `- Escolha EXATAMENTE ${topics} notícias da lista, todas sobre fatos diferentes, priorizando as mais polêmicas e com mais material. Ordene para prender a atenção.`
   }
-- "apresentacao": 2 a 3 frases que vêm depois do "Bom dia" e das boas-vindas (que o sistema já escreve). Comece com "Hoje eu trouxe ${NUM_PT[topics]} notícias importantes sobre ..." e depois uma frase que antecipa os assuntos. Não escreva saudação nem "vamos direto à primeira notícia".
+- "apresentacao": 2 a 3 frases que vêm depois do "Bom dia" e das boas-vindas (que o sistema já escreve). Comece com "Hoje eu trouxe ${NUM_PT[main]} notícias importantes sobre ..." e depois uma frase que antecipa os assuntos.${extra ? " Diga também que tem uma notícia extra no final." : ""} Não escreva saudação nem "vamos direto à primeira notícia".
 - "blocos": um por notícia, com:
   - "storyId": o id da lista.
   - "assunto": 2 a 4 palavras.
   - "titulo": título do bloco em CAIXA ALTA, até 6 palavras (ex.: "NVIDIA SUSPENDE EXPORTAÇÕES").
   - "transicao": no primeiro bloco, "". Nos outros, UMA frase curta que liga ao bloco anterior (ex.: "E não é apenas a Ásia que está sendo afetada por essa disputa."). Ela só aparece no YouTube.
-  - "texto": de 170 a 260 palavras, parágrafos separados por linha em branco (\\n\\n). A primeira frase precisa funcionar SOZINHA como gancho de um vídeo do Instagram: não cite outros blocos nem use "também", "além disso" ou "como vimos" no texto.
+  - "texto": de 170 a 260 palavras${extra ? " (a extra, de 90 a 140)" : ""}, parágrafos separados por linha em branco (\\n\\n). A primeira frase precisa funcionar SOZINHA como gancho de um vídeo do Instagram: não cite outros blocos nem use "também", "além disso" ou "como vimos" no texto.
 - "pergunta": a pergunta para os comentários, sobre a notícia mais polêmica do episódio, em uma frase, no estilo "Você acredita que ...?".
 - "titulo": título do episódio para o YouTube, até 70 caracteres.
 
@@ -414,17 +425,18 @@ Responda APENAS com JSON, sem markdown:
       const seen = new Set<string>();
       const blocos = (raw.blocos ?? [])
         .filter((b) => b.storyId && ids.has(b.storyId) && b.texto && !seen.has(b.storyId) && seen.add(b.storyId))
-        .slice(0, 5)
+        .slice(0, Math.max(5, topics))
         .sort((a, b) => (opts.picked ? order.indexOf(a.storyId!) - order.indexOf(b.storyId!) : 0))
         .map((b, i) => ({
           storyId: String(b.storyId),
           assunto: String(b.assunto ?? ""),
           titulo: String(b.titulo ?? b.assunto ?? "").toUpperCase(),
           transicao: i === 0 ? undefined : String(b.transicao ?? "").trim() || undefined,
+          ...(extra && b.storyId === order[main] ? { extra: true } : {}),
           texto: String(b.texto).trim(),
         }));
       const gancho = abertura(opts.episodio, String(raw.apresentacao ?? ""));
-      const fechamento = encerramento(blocos.length, String(raw.pergunta ?? ""));
+      const fechamento = encerramento(blocos.filter((b) => !b.extra).length, String(raw.pergunta ?? ""), blocos.some((b) => b.extra));
       const narracao = roteiroMarkdown({ gancho, blocos, fechamento });
       const spoken = [gancho, ...blocos.flatMap((b) => [b.transicao ?? "", b.texto]), fechamento].join(" ");
       const words = wordCount(spoken);
@@ -438,10 +450,10 @@ Responda APENAS com JSON, sem markdown:
         words,
         seconds: Math.round(words / WPS),
       };
-      const ok = blocos.length >= topics && words >= MIN_WORDS * topics;
+      const ok = blocos.length >= topics && words >= MIN_WORDS * main;
       if (!best || ok || blocos.length > best.blocos.length) best = roteiro;
       if (ok) return { roteiro };
-      feedback = `\n\nATENÇÃO: a tentativa anterior teve ${blocos.length} notícias e ${words} palavras. Corrija: exatamente ${topics} notícias com ids da lista, cada "texto" com 170 a 260 palavras.`;
+      feedback = `\n\nATENÇÃO: a tentativa anterior teve ${blocos.length} notícias e ${words} palavras. Corrija: exatamente ${topics} notícias com ids da lista, cada "texto" com 170 a 260 palavras${extra ? " (a extra, de 90 a 140)" : ""}.`;
       lastError = `roteiro curto (${words} palavras, ${blocos.length} notícias)`;
     } catch (e) {
       lastError = (e as Error).message;
@@ -485,6 +497,7 @@ Reply ONLY with JSON, no markdown:
     storyId: b.storyId,
     assunto: String(got[i].assunto || b.assunto),
     titulo: String(got[i].titulo || got[i].assunto || "").toUpperCase() || undefined,
+    ...(b.extra ? { extra: true } : {}),
     transicao: b.transicao ? String(got[i].transicao ?? "").trim() || undefined : undefined,
     texto: String(got[i].texto).trim(),
   }));

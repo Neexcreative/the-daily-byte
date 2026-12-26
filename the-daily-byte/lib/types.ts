@@ -62,6 +62,8 @@ export type RoteiroBlock = {
   titulo?: string;
   /** Frase que liga ao bloco anterior. Só no YouTube: fica fora do corte do Instagram. */
   transicao?: string;
+  /** Notícia extra: mais curta, depois das principais. */
+  extra?: boolean;
   /** Texto do bloco. Funciona sozinho como corte para o Instagram. */
   texto: string;
 };
@@ -91,6 +93,8 @@ export type Digest = {
   generatedAt: string;
   stories: Story[];
   roteiro?: Roteiro;
+  /** Desdobramentos que o roteiro atual usa como notícia própria. Não aparecem na lista da edição. */
+  desdobramentos?: Story[];
   /** Tradução para o inglês do roteiro atual, feita sob pedido. Some quando o roteiro é reescrito. */
   roteiroEn?: Roteiro;
   diagnostics: {

@@ -6,7 +6,7 @@ import { resolveLinks } from "./gnews";
 import { getDigest, listDates, nextEpisode, saveDigest } from "./store";
 import { sendEmail } from "./email";
 import type { Digest, Story } from "./types";
-import { DELIVERY_HOUR } from "./format";
+import { DELIVERY_HOUR, relatedId } from "./format";
 
 export { DELIVERY_HOUR };
 
@@ -23,6 +23,29 @@ export function localHour(tz = process.env.DIGEST_TZ || "Europe/Dublin", at = ne
   return (
     Number(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", hour12: false }).format(at)) % 24
   );
+}
+
+/** A notícia escolhida: da edição ou, se for um desdobramento, promovida a notícia própria. */
+function findPick(digest: Digest, id: string): Story {
+  const story = [...digest.stories, ...(digest.desdobramentos ?? [])].find((s) => s.id === id);
+  if (story) return story;
+  for (const parent of digest.stories) {
+    const r = parent.related?.find((x) => relatedId(x.title) === id);
+    if (!r) continue;
+    return {
+      id,
+      title: r.title,
+      titlePt: r.titlePt,
+      titleEn: r.titleEn,
+      category: parent.category,
+      score: parent.score,
+      whyRanked: parent.whyRanked,
+      sources: [{ name: r.source, url: r.url, title: r.title }],
+      // A notícia principal vira contexto para a IA.
+      related: [{ title: parent.title, titlePt: parent.titlePt, url: parent.sources[0]?.url ?? r.url, source: parent.sources[0]?.name ?? r.source }],
+    };
+  }
+  throw new Error("uma notícia escolhida saiu da edição; atualize a página");
 }
 
 /**
@@ -106,6 +129,7 @@ export async function runDigest(
     generatedAt: new Date(now).toISOString(),
     stories,
     roteiro: written.roteiro ?? today?.roteiro,
+    desdobramentos: written.roteiro ? undefined : today?.desdobramentos,
     roteiroEn: written.roteiro ? undefined : today?.roteiroEn,
     diagnostics: {
       feedsOk,
@@ -148,15 +172,12 @@ export async function rewriteRoteiro(date?: string, ids?: string[]): Promise<Dig
   const digest = target ? await getDigest(target) : null;
   if (!digest) throw new Error("nenhuma edição para escrever o roteiro");
   if (!digest.stories.length) throw new Error("a edição não tem notícias");
-  const picked = ids?.map((id) => {
-    const story = digest.stories.find((s) => s.id === id);
-    if (!story) throw new Error("uma notícia escolhida saiu da edição; atualize a página");
-    return story;
-  });
+  const picked = ids?.map((id) => findPick(digest, id));
+  const promoted = picked?.filter((p) => !digest.stories.includes(p)) ?? [];
 
   digest.episodio ??= await nextEpisode();
   // Edições salvas antes da conversão (ou em que ela falhou) ainda têm links do Google.
-  await resolveLinks(digest.stories);
+  await resolveLinks([...promoted, ...digest.stories]);
   const written = await writeRoteiro(picked ?? digest.stories, {
     previous: digest.roteiro,
     episodio: digest.episodio,
@@ -164,6 +185,7 @@ export async function rewriteRoteiro(date?: string, ids?: string[]): Promise<Dig
   });
   if (!written.roteiro) throw new Error(written.error ?? "a IA não devolveu roteiro");
   digest.roteiro = { ...written.roteiro, writtenAt: new Date().toISOString(), escolhidas: ids };
+  digest.desdobramentos = promoted.length ? promoted : undefined;
   delete digest.roteiroEn;
   await saveDigest(digest);
   return digest;

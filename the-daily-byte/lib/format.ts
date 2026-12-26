@@ -67,4 +67,13 @@ export function keywordOf(
 
 /** Quantas notícias dá para escolher à mão para um roteiro. */
 export const MIN_PICKS = 2;
-export const MAX_PICKS = 4;
+/** Notícias principais. A escolhida depois delas entra como extra, mais curta, no fim do episódio. */
+export const MAIN_PICKS = 4;
+export const MAX_PICKS = MAIN_PICKS + 1;
+
+/** Id de um desdobramento. Vem do título original porque o link muda quando o do Google é convertido. */
+export function relatedId(title: string): string {
+  let h = 0x811c9dc5;
+  for (const c of title.trim().toLowerCase()) h = Math.imul(h ^ c.codePointAt(0)!, 0x01000193);
+  return `r-${(h >>> 0).toString(16)}`;
+}

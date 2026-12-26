@@ -1,6 +1,9 @@
 import { isGnews } from "./gnews";
 import { tr, type Lang } from "./i18n";
-import type { Roteiro, Story } from "./types";
+import type { Digest, Roteiro, Story } from "./types";
+
+/** Todas as notícias que o roteiro pode citar: as da edição e os desdobramentos escolhidos. */
+export const roteiroStories = (d: Digest): Story[] => [...d.stories, ...(d.desdobramentos ?? [])];
 
 /**
  * O roteiro com as fontes de cada bloco: o texto do "Copiar com fontes" e do roteiro.md.

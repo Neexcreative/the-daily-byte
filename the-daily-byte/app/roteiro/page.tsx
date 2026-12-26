@@ -3,7 +3,7 @@ import { isAuthed } from "@/lib/auth";
 import { longDate } from "@/lib/format";
 import { tr } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { roteiroMarkdown } from "@/lib/roteiro-md";
+import { roteiroMarkdown, roteiroStories } from "@/lib/roteiro-md";
 import { getDigest, listDates } from "@/lib/store";
 import CopyButton from "../CopyButton";
 import Masthead from "../Masthead";
@@ -40,7 +40,7 @@ export default async function RoteiroPage({ searchParams }: { searchParams: Prom
   const translated = lang === "en" && !!digest?.roteiroEn;
   const r = translated ? digest?.roteiroEn : digest?.roteiro;
 
-  const withSources = r && digest ? roteiroMarkdown(r, digest.stories, lang) : "";
+  const withSources = r && digest ? roteiroMarkdown(r, roteiroStories(digest), lang) : "";
 
   return (
     <>
@@ -82,12 +82,12 @@ export default async function RoteiroPage({ searchParams }: { searchParams: Prom
             </div>
 
             {r.blocos.map((b, i) => {
-              const story = digest.stories.find((s) => s.id === b.storyId);
+              const story = roteiroStories(digest).find((s) => s.id === b.storyId);
               return (
                 <div className="block" key={b.storyId}>
                   <div className="block-head">
                     <h4>
-                      {String(i + 1).padStart(2, "0")} · {b.titulo || b.assunto}
+                      {b.extra ? "Extra" : String(i + 1).padStart(2, "0")} · {b.titulo || b.assunto}
                     </h4>
                     <CopyButton text={b.texto} label={t("Copiar corte", "Copy clip")} />
                   </div>

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { MAX_PICKS, MIN_PICKS } from "@/lib/format";
+import { MAIN_PICKS, MAX_PICKS, MIN_PICKS } from "@/lib/format";
 import { serverText, tr } from "@/lib/i18n";
 import { useLang } from "./LangProvider";
 
@@ -59,8 +59,8 @@ export function PicksProvider({ date, valid, children }: { date?: string; valid:
   return <Ctx.Provider value={{ date, ids, busy, setBusy, toggle, clear: () => save([]) }}>{children}</Ctx.Provider>;
 }
 
-/** Botão de cada notícia: marca para o roteiro e mostra a posição dela. */
-export function PickButton({ id, title }: { id: string; title: string }) {
+/** Marca a notícia para o roteiro e mostra a posição dela. `mini` é o "+" ao lado de um desdobramento. */
+export function PickButton({ id, title, mini }: { id: string; title: string; mini?: boolean }) {
   const t = tr(useLang());
   const p = usePicks();
   if (!p) return null;
@@ -69,14 +69,18 @@ export function PickButton({ id, title }: { id: string; title: string }) {
   return (
     <button
       type="button"
-      className={`btn pick${n ? " solid" : ""}`}
+      className={`btn pick${mini ? " mini" : ""}${n ? " solid" : ""}`}
       aria-pressed={n > 0}
       aria-label={`${t("Escolher para o roteiro", "Pick for the script")}: ${title}`}
       disabled={full || p.busy}
       title={full ? t(`Máximo de ${MAX_PICKS} notícias`, `Up to ${MAX_PICKS} stories`) : undefined}
       onClick={() => p.toggle(id)}
     >
-      {n ? `${n} · ${t("Escolhida", "Picked")}` : `+ ${t("Escolher", "Pick")}`}
+      {mini
+        ? n || "+"
+        : n
+          ? `${n} · ${n > MAIN_PICKS ? "Extra" : t("Escolhida", "Picked")}`
+          : `+ ${t("Escolher", "Pick")}`}
     </button>
   );
 }
@@ -130,7 +134,11 @@ export function PickBar() {
                     ? t("Escrevendo o roteiro. Leva alguns segundos.", "Writing the script. It takes a few seconds.")
                     : n < MIN_PICKS
                       ? t(`Escolha pelo menos ${MIN_PICKS}`, `Pick at least ${MIN_PICKS}`)
-                      : t("O roteiro segue a ordem da escolha", "The script follows your order"))}
+                      : n === MAX_PICKS
+                        ? t(`${MAIN_PICKS} notícias e a última como extra`, `${MAIN_PICKS} stories, with the last one as an extra`)
+                        : n === MAIN_PICKS
+                          ? t("Cabe mais uma, como extra", "There is room for one more, as an extra")
+                          : t("O roteiro segue a ordem da escolha", "The script follows your order"))}
               </small>
             </>
           ) : (
